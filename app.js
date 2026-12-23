@@ -3450,12 +3450,13 @@ async function askGemini(userPrompt) {
         if (contentType.includes('application/json')) {
             const proxyData = await proxyRes.json();
             if (proxyRes.ok && proxyData.reply) {
+                console.log(`[Melo AI] Replied via model: ${proxyData.model || 'gemini'}`);
                 return proxyData.reply;
             }
             // If Google is temporarily overloaded (503/429), gracefully fall back to offline Melo instead of showing an ugly error
             if (!isLocalStaticDev()) {
                 if (proxyData.retryable || proxyRes.status === 503 || proxyRes.status === 429) {
-                    console.warn("Gemini temporarily busy, using graceful local Melo fallback:", proxyData.error);
+                    console.warn("[Melo AI] Gemini busy/unavailable, using offline fallback. Reason:", proxyData.error);
                     return getMockMeloResponse(userPrompt);
                 }
                 throw new Error(proxyData.error || `HTTP status ${proxyRes.status}`);
