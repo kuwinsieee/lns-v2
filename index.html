@@ -1,0 +1,1027 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Little Notes Studio - Learn Guitar Playfully</title>
+    
+    <!-- Favicon / Website Icon -->
+    <link rel="icon" type="image/svg+xml" href="assets/mascot/favicon.svg">
+    <link rel="icon" type="image/png" href="assets/mascot/LNS-LOGO_ONLY-removebg.png">
+    <link rel="apple-touch-icon" href="assets/mascot/favicon.svg">
+    <script>
+        // Memastikan icon tab browser tampil besar, jelas, dan mengisi ruang tab
+        (function() {
+            const img = new Image();
+            img.src = 'assets/mascot/LNS-LOGO_ONLY-removebg.png';
+            img.onload = function() {
+                try {
+                    const c = document.createElement('canvas');
+                    c.width = img.naturalWidth || img.width;
+                    c.height = img.naturalHeight || img.height;
+                    const ctx = c.getContext('2d');
+                    ctx.drawImage(img, 0, 0);
+                    const d = ctx.getImageData(0, 0, c.width, c.height).data;
+                    let minX = c.width, minY = c.height, maxX = 0, maxY = 0;
+                    for (let y = 0; y < c.height; y++) {
+                        for (let x = 0; x < c.width; x++) {
+                            if (d[(y * c.width + x) * 4 + 3] > 20) {
+                                if (x < minX) minX = x;
+                                if (x > maxX) maxX = x;
+                                if (y < minY) minY = y;
+                                if (y > maxY) maxY = y;
+                            }
+                        }
+                    }
+                    if (maxX > minX && maxY > minY) {
+                        const cropW = maxX - minX;
+                        const cropH = maxY - minY;
+                        const size = Math.max(cropW, cropH);
+                        const pad = size * 0.04;
+                        const out = document.createElement('canvas');
+                        out.width = 64;
+                        out.height = 64;
+                        const outCtx = out.getContext('2d');
+                        const sx = minX - (size - cropW) / 2 - pad;
+                        const sy = minY - (size - cropH) / 2 - pad;
+                        const sSize = size + pad * 2;
+                        outCtx.drawImage(img, sx, sy, sSize, sSize, 0, 0, 64, 64);
+                        const url = out.toDataURL('image/png');
+                        const icons = document.querySelectorAll("link[rel*='icon']");
+                        icons.forEach(el => el.href = url);
+                    }
+                } catch(e) {}
+            };
+        })();
+    </script>
+    
+    <!-- SEO Meta Tags -->
+    <meta name="description" content="An interactive, minimalist, and playful website to learn guitar. Interactive fretboard, microphone tuner, metronome, chord library, and play-along songs.">
+    <meta name="keywords" content="guitar, learn guitar, online tuner, chord library, guitar fretboard, metronome, play-along songs, music studio">
+    <meta name="author" content="Little Notes Studio">
+    
+    <!-- Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,600;9..40,700&family=Fraunces:ital,opsz,wght@0,9..144,400;0,9..144,500;0,9..144,600;1,9..144,400&display=swap" rel="stylesheet">
+    
+    <!-- Styling -->
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <!-- Floating background decorative notes -->
+    <div class="bg-decoration note-1">♫</div>
+    <div class="bg-decoration note-2">♪</div>
+    <div class="bg-decoration note-3">♬</div>
+    <div class="bg-decoration note-4">♩</div>
+
+    <!-- Sidebar Drawer Panel -->
+    <div class="sidebar-backdrop" id="sidebar-backdrop"></div>
+    <aside class="sidebar-drawer" id="sidebar-drawer">
+        <div class="sidebar-header">
+            <div class="sidebar-logo">
+                <img src="assets/mascot/LITTLE_NOTES_STUDIO-removebg-preview.png" alt="Logo" class="sidebar-logo-img">
+                <span>Little Notes <span style="color: var(--primary);">Studio</span></span>
+            </div>
+            <button class="sidebar-close-btn" id="sidebar-close-btn" aria-label="Tutup Menu">&times;</button>
+        </div>
+        <nav class="sidebar-nav">
+            <ul>
+                <li><a href="#dashboard" class="nav-link sidebar-link active" data-target="dashboard"><svg class="ui-icon" viewBox="0 0 24 24"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V20a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V9.5"/></svg><span data-i18n="side_dashboard">Dashboard</span></a></li>
+                <li><a href="#fretboard" class="nav-link sidebar-link" data-target="fretboard"><svg class="ui-icon" viewBox="0 0 24 24"><rect x="2" y="6" width="20" height="12" rx="2"/><path d="M7 6v12M12 6v12M17 6v12M2 10h20M2 14h20"/></svg><span data-i18n="side_fretboard">Virtual Fretboard</span></a></li>
+                <li><a href="#chords" class="nav-link sidebar-link" data-target="chords"><svg class="ui-icon" viewBox="0 0 24 24"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg><span data-i18n="side_chords">Kamus Chord</span></a></li>
+                <li><a href="#tuner" class="nav-link sidebar-link" data-target="tuner"><svg class="ui-icon" viewBox="0 0 24 24"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><path d="M12 19v3"/></svg><span data-i18n="side_tuner">Guitar Tuner</span></a></li>
+                <li><a href="#songs" class="nav-link sidebar-link" data-target="songs"><svg class="ui-icon" viewBox="0 0 24 24"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg><span data-i18n="side_songs">Lagu Latihan</span></a></li>
+                <li><a href="#metronome" class="nav-link sidebar-link" data-target="metronome"><svg class="ui-icon" viewBox="0 0 24 24"><path d="m12 3 7 18H5L12 3Z"/><path d="m12 17 5-7"/></svg><span data-i18n="side_metronome">Metronome</span></a></li>
+                <li><a href="#ear-training" class="nav-link sidebar-link" data-target="ear-training"><svg class="ui-icon" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.2"/></svg><span data-i18n="side_ear_training">Quiz Arena</span></a></li>
+            </ul>
+        </nav>
+    </aside>
+
+    <!-- Melo Chat Drawer -->
+    <div class="chat-backdrop" id="chat-backdrop"></div>
+    <aside class="chat-drawer" id="chat-drawer">
+        <div class="chat-header">
+            <div class="chat-title">
+                <img src="assets/mascot/MELO-BOUNCING.png" alt="Melo" class="chat-avatar">
+                <div>
+                    <h4 style="margin: 0; font-family: var(--font-heading); color: var(--heading);">Talk to Melo</h4>
+                    <span style="font-size: 0.75rem; color: var(--sage); font-weight: 500;" data-i18n="melo_status">Teman AI Gitarmu • Online</span>
+                </div>
+            </div>
+            <button class="chat-close-btn" id="chat-close-btn" aria-label="Tutup Chat">&times;</button>
+        </div>
+        <div class="chat-messages" id="chat-messages">
+            <!-- Welcome message -->
+            <div class="message melo-message">
+                <div class="message-bubble" data-i18n="melo_welcome">
+                    Halo! Aku Melo 🎵 Maskot belajar gitarmu. Ada yang bisa kubantu hari ini? Kamu bisa tanya tentang kunci gitar, tempo, metronom, atau cara menyetem gitar!
+                </div>
+            </div>
+        </div>
+        <div class="chat-footer">
+            <input type="text" id="chat-input" placeholder="Tanya sesuatu ke Melo..." data-i18n-placeholder="chat_placeholder">
+            <button id="chat-send-btn" aria-label="Kirim Pesan"><svg class="ui-icon ui-icon-sm" viewBox="0 0 24 24"><path d="m22 2-7 20-4-9-9-4Z"/><path d="M22 2 11 13"/></svg></button>
+        </div>
+    </aside>
+
+    <!-- Navigation Header -->
+    <header class="main-header">
+        <div class="header-container">
+            <div class="header-left">
+                <button class="sidebar-btn" id="sidebar-btn" aria-label="Buka Menu Utama">
+                    <span class="bar"></span>
+                    <span class="bar"></span>
+                    <span class="bar"></span>
+                </button>
+                <a href="#" class="logo-area" id="nav-logo">
+                    <img src="assets/mascot/LITTLE_NOTES_STUDIO-removebg-preview.png" alt="Little Notes Studio Logo" class="logo-img">
+                    <span class="logo-text">Little Notes <span class="logo-subtext">Studio</span></span>
+                </a>
+                <!-- Language Dropdown Switcher -->
+                <div class="lang-dropdown" id="lang-dropdown">
+                    <button class="lang-dropdown-btn" id="lang-dropdown-btn" aria-label="Pilih Bahasa" aria-haspopup="true" aria-expanded="false">
+                        <span id="current-lang-flag">🇮🇩</span>
+                        <span id="current-lang-text">IN</span>
+                        <span class="dropdown-arrow">▼</span>
+                    </button>
+                    <div class="lang-dropdown-menu" id="lang-dropdown-menu">
+                        <button class="lang-dropdown-item active" data-lang="id">
+                            <span>🇮🇩</span> Bahasa Indonesia (IN)
+                        </button>
+                        <button class="lang-dropdown-item" data-lang="en">
+                            <span>🇺🇸</span> English (EN)
+                        </button>
+                    </div>
+                </div>
+            </div>
+            
+            <!-- Talk to Melo Button (Replaces menu-toggle and nav-menu) -->
+            <div class="header-right-actions">
+                <button class="talk-to-melo-btn" id="talk-to-melo-btn" aria-label="Talk to Melo">
+                    Talk to Melo <img src="assets/mascot/MELO-BOUNCING.png" alt="Melo" class="melo-btn-icon">
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- Main Container -->
+    <main class="main-container">
+        
+        <!-- ================= DASHBOARD SECTION ================= -->
+        <section id="section-dashboard" class="app-section active">
+            <div class="hero-card">
+                <div class="hero-content">
+                    <span class="hero-badge" data-i18n="hero_badge">Start Your Journey</span>
+                    <h1 class="hero-title" data-i18n="hero_title">Belajar Gitar Lebih Terarah & Menyenangkan</h1>
+                    <p class="hero-subtitle" data-i18n="hero_subtitle">Ruang belajar gitar interaktif dari Little Notes Studio — latih chord, stem gitar, jaga tempo, dan asah pendengaran musikmu di satu tempat.</p>
+                    <div class="hero-buttons">
+                        <button class="btn btn-primary" onclick="switchSection('fretboard')" data-i18n="hero_btn_explore">Mulai Eksplorasi</button>
+                        <button class="btn btn-outline" onclick="switchSection('songs')" data-i18n="hero_btn_songs">Mainkan Lagu</button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Dashboard Grid -->
+            <div class="dashboard-grid">
+                <!-- Card 1: Fretboard -->
+                <div class="dash-card card-fretboard" onclick="switchSection('fretboard')">
+                    <div class="card-top">
+                        <div class="card-icon"><svg class="ui-icon" viewBox="0 0 24 24"><rect x="2" y="6" width="20" height="12" rx="2"/><path d="M7 6v12M12 6v12M17 6v12M2 10h20M2 14h20"/></svg></div>
+                        <span class="card-index">01</span>
+                    </div>
+                    <h3 class="card-title" data-i18n="card_fretboard_title">Virtual Fretboard</h3>
+                    <p class="card-desc" data-i18n="card_fretboard_desc">Coba petik senar gitar virtual, visualisasikan tangga nada, dan temukan posisi jari yang tepat di fretboard.</p>
+                    <span class="card-action" data-i18n="card_fretboard_action">Buka Alat →</span>
+                </div>
+                <!-- Card 2: Chords -->
+                <div class="dash-card card-chords" onclick="switchSection('chords')">
+                    <div class="card-top">
+                        <div class="card-icon"><svg class="ui-icon" viewBox="0 0 24 24"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg></div>
+                        <span class="card-index">02</span>
+                    </div>
+                    <h3 class="card-title" data-i18n="card_chords_title">Kamus Chord</h3>
+                    <p class="card-desc" data-i18n="card_chords_desc">Cari dan pelajari ratusan kunci gitar dasar hingga tingkat lanjut lengkap dengan ilustrasi visual dan suara.</p>
+                    <span class="card-action" data-i18n="card_chords_action">Lihat Chord →</span>
+                </div>
+                <!-- Card 3: Tuner -->
+                <div class="dash-card card-tuner" onclick="switchSection('tuner')">
+                    <div class="card-top">
+                        <div class="card-icon"><svg class="ui-icon" viewBox="0 0 24 24"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><path d="M12 19v3"/></svg></div>
+                        <span class="card-index">03</span>
+                    </div>
+                    <h3 class="card-title" data-i18n="card_tuner_title">Guitar Tuner</h3>
+                    <p class="card-desc" data-i18n="card_tuner_desc">Stem gitarmu menggunakan mikrofon secara real-time atau gunakan bunyi referensi standard tuning.</p>
+                    <span class="card-action" data-i18n="card_tuner_action">Stem Sekarang →</span>
+                </div>
+                <!-- Card 4: Songs -->
+                <div class="dash-card card-songs" onclick="switchSection('songs')">
+                    <div class="card-top">
+                        <div class="card-icon"><svg class="ui-icon" viewBox="0 0 24 24"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg></div>
+                        <span class="card-index">04</span>
+                    </div>
+                    <h3 class="card-title" data-i18n="card_songs_title">Lagu Latihan</h3>
+                    <p class="card-desc" data-i18n="card_songs_desc">Mainkan lagu-lagu populer dengan lirik dan chord bergulir otomatis yang bisa kamu atur temponya.</p>
+                    <span class="card-action" data-i18n="card_songs_action">Mainkan Lagu →</span>
+                </div>
+                <!-- Card 5: Metronome -->
+                <div class="dash-card card-metronome" onclick="switchSection('metronome')">
+                    <div class="card-top">
+                        <div class="card-icon"><svg class="ui-icon" viewBox="0 0 24 24"><path d="m12 3 7 18H5L12 3Z"/><path d="m12 17 5-7"/></svg></div>
+                        <span class="card-index">05</span>
+                    </div>
+                    <h3 class="card-title" data-i18n="card_metronome_title">Metronome</h3>
+                    <p class="card-desc" data-i18n="card_metronome_desc">Jaga ketukan latihanmu agar tetap konsisten dengan metronome interaktif beranimasi visual menarik.</p>
+                    <span class="card-action" data-i18n="card_metronome_action">Atur Tempo →</span>
+                </div>
+                <!-- Card 6: Quiz Arena -->
+                <div class="dash-card card-ear-training" onclick="switchSection('ear-training')">
+                    <div class="card-top">
+                        <div class="card-icon"><svg class="ui-icon" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.2"/></svg></div>
+                        <span class="card-index">06</span>
+                    </div>
+                    <h3 class="card-title" data-i18n="card_eartraining_title">Quiz Arena</h3>
+                    <p class="card-desc" data-i18n="card_eartraining_desc">Latih ketajaman telinga dan ingatan visual bentuk jarimu dengan menebak suara serta diagram chord gitar.</p>
+                    <span class="card-action" data-i18n="card_eartraining_action">Mulai Kuis →</span>
+                </div>
+            </div>
+
+            <!-- ================= CHORD PROGRESSION LOOPER ================= -->
+            <div class="looper-panel card-panel mt-4" id="looper-panel">
+                <div class="looper-header">
+                    <div>
+                        <span class="badge-tag" data-i18n="looper_badge">Studio Jam Session</span>
+                        <h3 data-i18n="looper_title">Chord Progression Jam Looper</h3>
+                        <p class="looper-desc" data-i18n="looper_subtitle">Pilih progresi chord lagu terkenal, atur tempo, lalu mainkan gitar aslimu mengiringi putaran loop suara studio!</p>
+                    </div>
+                    <div class="looper-preset-wrapper">
+                        <label for="looper-preset-select" data-i18n="looper_label_preset">Progresi Populer:</label>
+                        <select id="looper-preset-select" class="form-select">
+                            <option value="pop-4chord" data-i18n="looper_opt_pop4">C - G - Am - F (Pop 4-Chord Populer)</option>
+                            <option value="doowop" data-i18n="looper_opt_doowop">G - Em - C - D (Pop Ceria)</option>
+                            <option value="emotional" data-i18n="looper_opt_emotional">Am - F - C - G (Pop Sendu)</option>
+                            <option value="rock-campfire" data-i18n="looper_opt_rock">Em - G - D - C (Rock Akustik)</option>
+                            <option value="warm-jazz" data-i18n="looper_opt_lofi">Cmaj7 - Am7 - Dm7 - G7 (Lofi Hangat)</option>
+                        </select>
+                    </div>
+                </div>
+
+                <!-- 4 Chords Timeline -->
+                <div class="looper-chords-timeline" id="looper-chords-timeline">
+                    <!-- Populated dynamically via JS -->
+                </div>
+
+                <div class="looper-controls-row">
+                    <div class="looper-controls-left">
+                        <button class="btn btn-primary btn-lg" id="btn-looper-toggle" data-i18n="looper_btn_start">Mulai Putar Loop ▶</button>
+                        <button class="btn btn-outline" id="btn-looper-reset" data-i18n="looper_btn_reset">Reset</button>
+                    </div>
+                    <div class="looper-controls-tempo">
+                        <label for="looper-tempo-slider"><span data-i18n="looper_label_tempo">Tempo Jam:</span> <strong id="looper-bpm-val">80</strong> BPM</label>
+                        <input type="range" id="looper-tempo-slider" min="50" max="140" value="80" class="form-range">
+                    </div>
+                    <div class="looper-controls-style">
+                        <label for="looper-style-select" data-i18n="looper_label_style">Gaya Main:</label>
+                        <select id="looper-style-select" class="form-select">
+                            <option value="strum" data-i18n="looper_style_strum">Genjrengan (Strum)</option>
+                            <option value="arpeggio" data-i18n="looper_style_arpeggio">Petikan (Arpeggio)</option>
+                        </select>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Motivational Quotes Slideshow Banner -->
+            <div class="motivation-slideshow-banner" id="motivation-banner">
+                <!-- Slideshow Background Images -->
+                <div class="slideshow-container">
+                    <div class="slide active" style="background-image: url('assets/pictures/background_1.jpg');"></div>
+                    <div class="slide slide-bg2" style="background-image: url('assets/pictures/background_2.jpg');"></div>
+                    <div class="slide" style="background-image: url('assets/pictures/background_3.jpg');"></div>
+                    <div class="slide slide-bg4" style="background-image: url('assets/pictures/background_4.jpg');"></div>
+                </div>
+                
+                <!-- Dark Overlay to ensure text readability -->
+                <div class="slideshow-overlay"></div>
+                
+                <!-- Quote Content -->
+                <div class="quote-content-wrapper">
+                    <span class="quote-icon">“</span>
+                    <h3 class="quote-text" id="quote-text">Music is the shorthand of emotion.</h3>
+                    <p class="quote-author" id="quote-author">- Leo Tolstoy</p>
+                </div>
+            </div>
+
+            
+        </section>
+
+        <!-- ================= FRETBOARD SECTION ================= -->
+        <section id="section-fretboard" class="app-section">
+            <div class="section-header">
+                <h2 data-i18n="fret_title">Interactive Virtual Fretboard</h2>
+                <p data-i18n="fret_subtitle">Klik pada fretboard untuk membunyikan senar atau gunakan filter chord/scale untuk menyorot pola nada.</p>
+            </div>
+
+            <div class="fretboard-layout">
+                <!-- Controls Panel -->
+                <div class="fretboard-controls card-panel">
+                    <div class="control-group">
+                        <label for="fretboard-scale-select" data-i18n="fret_label_scale">Pilih Tangga Nada (Scale):</label>
+                        <select id="fretboard-scale-select" class="form-select">
+                            <option value="none" data-i18n="fret_opt_no_scale">-- Tanpa Scale --</option>
+                            <option value="c-major">C Major (C, D, E, F, G, A, B)</option>
+                            <option value="g-major">G Major (G, A, B, C, D, E, F#)</option>
+                            <option value="a-minor">A Minor (A, B, C, D, E, F, G)</option>
+                            <option value="e-minor">E Minor (E, F#, G, A, B, C, D)</option>
+                            <option value="c-pentatonic">C Major Pentatonic (C, D, E, G, A)</option>
+                            <option value="a-pentatonic">A Minor Pentatonic (A, C, D, E, G)</option>
+                        </select>
+                    </div>
+
+                    <div class="control-group">
+                        <label for="fretboard-chord-select" data-i18n="fret_label_chord">Sorot Chord (Fingering Guide):</label>
+                        <select id="fretboard-chord-select" class="form-select">
+                            <option value="none" data-i18n="fret_opt_no_chord">-- Tanpa Chord --</option>
+                            <optgroup label="Mayor">
+                                <option value="C">C Major (C)</option>
+                                <option value="A">A Major (A)</option>
+                                <option value="G">G Major (G)</option>
+                                <option value="E">E Major (E)</option>
+                                <option value="D">D Major (D)</option>
+                                <option value="F">F Major (F)</option>
+                                <option value="B">B Major (B - Bar Chord)</option>
+                                <option value="F#">F# Major (F# - Bar Chord)</option>
+                                <option value="Bb">Bb Major (Bb - Bar Chord)</option>
+                            </optgroup>
+                            <optgroup label="Minor">
+                                <option value="Am">A Minor (Am)</option>
+                                <option value="Em">E Minor (Em)</option>
+                                <option value="Dm">D Minor (Dm)</option>
+                                <option value="Bm">Bm (B Minor - Bar Chord)</option>
+                                <option value="F#m">F#m (F# Minor - Bar Chord)</option>
+                                <option value="C#m">C#m (C# Minor - Bar Chord)</option>
+                                <option value="Fm">Fm (F Minor - Bar Chord)</option>
+                                <option value="Gm">Gm (G Minor - Bar Chord)</option>
+                                <option value="Cm">Cm (C Minor - Bar Chord)</option>
+                            </optgroup>
+                            <optgroup label="Dominant & 7th (7, Maj7, m7)">
+                                <option value="A7">A7 (A Dominant 7th)</option>
+                                <option value="B7">B7 (B Dominant 7th)</option>
+                                <option value="C7">C7 (C Dominant 7th)</option>
+                                <option value="D7">D7 (D Dominant 7th)</option>
+                                <option value="E7">E7 (E Dominant 7th)</option>
+                                <option value="G7">G7 (G Dominant 7th)</option>
+                                <option value="Cmaj7">Cmaj7 (C Major 7th)</option>
+                                <option value="Fmaj7">Fmaj7 (F Major 7th)</option>
+                                <option value="Gmaj7">Gmaj7 (G Major 7th)</option>
+                                <option value="Amaj7">Amaj7 (A Major 7th)</option>
+                                <option value="Am7">Am7 (A Minor 7th)</option>
+                                <option value="Em7">Em7 (E Minor 7th)</option>
+                                <option value="Dm7">Dm7 (D Minor 7th)</option>
+                                <option value="Bm7">Bm7 (B Minor 7th)</option>
+                            </optgroup>
+                            <optgroup label="Suspended (Sus2 & Sus4)">
+                                <option value="Asus2">Asus2 (A Suspended 2nd)</option>
+                                <option value="Asus4">Asus4 (A Suspended 4th)</option>
+                                <option value="Dsus2">Dsus2 (D Suspended 2nd)</option>
+                                <option value="Dsus4">Dsus4 (D Suspended 4th)</option>
+                                <option value="Gsus4">Gsus4 (G Suspended 4th)</option>
+                            </optgroup>
+                        </select>
+                    </div>
+
+                    <div class="control-actions">
+                        <button class="btn btn-primary" id="btn-fretboard-strum" data-i18n="fret_btn_strum">Strum Chord</button>
+                        <button class="btn btn-outline" id="btn-fretboard-arpeggiate" data-i18n="fret_btn_arpeggiate">Arpeggiate</button>
+                        <button class="btn btn-outline" id="btn-fretboard-clear" data-i18n="fret_btn_reset">Reset Fretboard</button>
+                    </div>
+
+                    <!-- Fretboard Legend -->
+                    <div class="fretboard-legend">
+                        <div class="legend-item"><span class="dot-legend highlight-scale"></span> <span data-i18n="fret_scale_notes">Nada Scale</span></div>
+                        <div class="legend-item"><span class="dot-legend highlight-chord"></span> <span data-i18n="fret_chord_pos">Posisi Jari Chord</span></div>
+                        <div class="legend-item"><span class="dot-legend highlight-root"></span> <span data-i18n="fret_root_notes">Root Note (Akar)</span></div>
+                    </div>
+                </div>
+
+                <!-- The Guitar Neck -->
+                <div class="guitar-neck-wrapper card-panel">
+                    <div class="guitar-nut-indicator" data-i18n="fret_nut">Nut</div>
+                    <div class="guitar-neck" id="guitar-neck">
+                        <!-- Will be dynamically populated by JS -->
+                    </div>
+                    <!-- Fret Markers Labels -->
+                    <div class="fret-markers-labels" id="fret-markers-labels">
+                        <!-- Will be populated by JS -->
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- ================= CHORD LIBRARY SECTION ================= -->
+        <section id="section-chords" class="app-section">
+            <div class="section-header">
+                <h2 data-i18n="chord_lib_title">Kamus Chord Gitar Interaktif</h2>
+                <p data-i18n="chord_lib_subtitle">Klik salah satu chord untuk melihat diagram penempatan jari dan mendengarkan suaranya.</p>
+            </div>
+
+            <div class="chords-layout">
+                <!-- Chord List Panel -->
+                <div class="chord-selector-panel card-panel">
+                    <h3 data-i18n="chord_select_title">Pilih Kunci Gitar</h3>
+                    <div class="chord-groups">
+                        <h4 class="group-title" data-i18n="chord_group_major">Mayor</h4>
+                        <div class="chord-buttons-grid" id="chord-major-buttons">
+                            <!-- Populated by JS -->
+                        </div>
+                        
+                        <h4 class="group-title" data-i18n="chord_group_minor">Minor</h4>
+                        <div class="chord-buttons-grid" id="chord-minor-buttons">
+                            <!-- Populated by JS -->
+                        </div>
+                        
+                        <h4 class="group-title" data-i18n="chord_group_7th">Dominant & 7th (7, Maj7, m7)</h4>
+                        <div class="chord-buttons-grid" id="chord-7th-buttons">
+                            <!-- Populated by JS -->
+                        </div>
+
+                        <h4 class="group-title" data-i18n="chord_group_other">Suspended & Variasi</h4>
+                        <div class="chord-buttons-grid" id="chord-other-buttons">
+                            <!-- Populated by JS -->
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Chord Diagram Display Panel -->
+                <div class="chord-details-panel card-panel" id="chord-details-panel">
+                    <div class="chord-placeholder-message" id="chord-placeholder-message">
+                        <div class="mascot-animation-small"><svg class="ui-icon" viewBox="0 0 24 24"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg></div>
+                        <h3 data-i18n="chord_placeholder_title">Pilih chord untuk memulai belajar!</h3>
+                        <p data-i18n="chord_placeholder_desc">Kami akan menampilkan diagram interaktif, tips cara memainkannya, dan opsi suara strumming.</p>
+                    </div>
+                    
+                    <div class="chord-display-content hidden" id="chord-display-content">
+                        <div class="chord-display-header">
+                            <div>
+                                <h2 class="chord-title-display" id="chord-title-display">C Major</h2>
+                                <span class="chord-badge" id="chord-mood-badge">Ceria & Terang</span>
+                            </div>
+                            <div class="chord-actions-top">
+                                <button class="btn btn-primary btn-sm" id="btn-play-chord-strum">Strum</button>
+                                <button class="btn btn-outline btn-sm" id="btn-play-chord-arpeggio">Arpeggiate</button>
+                            </div>
+                        </div>
+
+                        <div class="chord-visual-container">
+                            <!-- SVG Guitar Chord Diagram -->
+                            <svg class="chord-svg" id="chord-svg" viewBox="0 0 200 240">
+                                <!-- Draw strings and frets dynamically via JS -->
+                            </svg>
+                            
+                            <div class="chord-info-text">
+                                <h4 data-i18n="chord_tips_header">Tips Menekan Senar:</h4>
+                                <ul class="chord-tips-list" id="chord-tips-list">
+                                    <!-- Populated by JS -->
+                                </ul>
+                                <button class="btn btn-outline btn-block mt-3" id="btn-chord-send-to-fretboard" data-i18n="chord_btn_show_fretboard">Tampilkan di Fretboard</button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- ================= TUNER SECTION ================= -->
+        <section id="section-tuner" class="app-section">
+            <div class="section-header">
+                <h2>Guitar Tuner</h2>
+                <p data-i18n="tuner_subtitle">Stem gitarmu menggunakan tuner otomatis dengan input mikrofon atau putar nada referensi untuk menyetem secara manual.</p>
+            </div>
+
+            <div class="tuner-layout">
+                <!-- Mic Tuner Panel -->
+                <div class="tuner-mic-panel card-panel">
+                    <h3 data-i18n="tuner_mic_title">Autotune Mikrofon (Real-time)</h3>
+                    <p class="tuner-instruction" data-i18n="tuner_mic_desc">Izinkan akses mikrofon lalu petik senar gitarmu dekat perangkat.</p>
+                    
+                    <!-- Tuner Dial (Needle) Visualizer -->
+                    <div class="tuner-meter-container">
+                        <div class="tuner-dial-bg">
+                            <div class="tuner-needle" id="tuner-needle"></div>
+                            <div class="tuner-center-pin"></div>
+                            
+                            <!-- Tuning lines -->
+                            <div class="tuner-ticks">
+                                <span class="tick tick-flat-max">-50</span>
+                                <span class="tick tick-flat-mid">-20</span>
+                                <span class="tick tick-perfect">0</span>
+                                <span class="tick tick-sharp-mid">+20</span>
+                                <span class="tick tick-sharp-max">+50</span>
+                            </div>
+                        </div>
+                        
+                        <div class="tuner-note-display">
+                            <div class="tuner-detected-note" id="tuner-detected-note">--</div>
+                            <div class="tuner-status" id="tuner-status" data-i18n="tuner_status_start">Tekan Mulai</div>
+                        </div>
+                    </div>
+
+                    <div class="tuner-extra-info">
+                        <div class="info-item">
+                            <span class="info-label" data-i18n="tuner_label_frequency">Frekuensi:</span>
+                            <span class="info-value" id="tuner-frequency">0.00 Hz</span>
+                        </div>
+                        <div class="info-item">
+                            <span class="info-label" data-i18n="tuner_label_deviation">Penyimpangan:</span>
+                            <span class="info-value" id="tuner-cents">0 cents</span>
+                        </div>
+                    </div>
+
+                    <div class="tuner-controls">
+                        <button class="btn btn-primary" id="btn-tuner-mic-toggle" data-i18n="tuner_btn_mic_start">Mulai Deteksi Mikrofon</button>
+                    </div>
+                </div>
+
+                <!-- Reference Tuner Panel -->
+                <div class="tuner-ref-panel card-panel">
+                    <h3 data-i18n="tuner_ref_title">Stem Manual (Nada Referensi)</h3>
+                    <p class="tuner-instruction" data-i18n="tuner_ref_desc">Klik pada peg/senar di bawah untuk memutar nada referensi standard tuning secara terus-menerus.</p>
+                    
+                    <div class="tuner-pegs-container">
+                        <div class="tuner-peg-row left-pegs">
+                            <button class="peg-button" data-note="E2" data-freq="82.41">
+                                <span class="peg-letter">E</span>
+                                <span class="peg-string-num" data-i18n="tuner_str_6">Senar 6</span>
+                                <span class="peg-hz">82 Hz</span>
+                            </button>
+                            <button class="peg-button" data-note="A2" data-freq="110.00">
+                                <span class="peg-letter">A</span>
+                                <span class="peg-string-num" data-i18n="tuner_str_5">Senar 5</span>
+                                <span class="peg-hz">110 Hz</span>
+                            </button>
+                            <button class="peg-button" data-note="D3" data-freq="146.83">
+                                <span class="peg-letter">D</span>
+                                <span class="peg-string-num" data-i18n="tuner_str_4">Senar 4</span>
+                                <span class="peg-hz">147 Hz</span>
+                            </button>
+                        </div>
+                        
+                        <div class="tuner-guitar-head-illustration">
+                            <!-- Visual guitar peghead -->
+                            <div class="guitar-head-graphic">
+                                <span class="head-brand">LNS</span>
+                                <div class="nut-line"></div>
+                            </div>
+                        </div>
+
+                        <div class="tuner-peg-row right-pegs">
+                            <button class="peg-button" data-note="G3" data-freq="196.00">
+                                <span class="peg-letter">G</span>
+                                <span class="peg-string-num" data-i18n="tuner_str_3">Senar 3</span>
+                                <span class="peg-hz">196 Hz</span>
+                            </button>
+                            <button class="peg-button" data-note="B3" data-freq="246.94">
+                                <span class="peg-letter">B</span>
+                                <span class="peg-string-num" data-i18n="tuner_str_2">Senar 2</span>
+                                <span class="peg-hz">247 Hz</span>
+                            </button>
+                            <button class="peg-button" data-note="E4" data-freq="329.63">
+                                <span class="peg-letter">e</span>
+                                <span class="peg-string-num" data-i18n="tuner_str_1">Senar 1</span>
+                                <span class="peg-hz">330 Hz</span>
+                            </button>
+                        </div>
+                    </div>
+
+                    <button class="btn btn-outline btn-block mt-4" id="btn-tuner-stop-sound" data-i18n="tuner_btn_stop_ref">Hentikan Semua Suara Referensi</button>
+                </div>
+            </div>
+        </section>
+
+        <!-- ================= SONGS SECTION ================= -->
+        <section id="section-songs" class="app-section">
+            <div class="section-header">
+                <h2 data-i18n="songs_title">Lagu Latihan Interaktif</h2>
+                <p data-i18n="songs_subtitle">Pilih lagu untuk latihan chord dengan visual lirik dan chord bergulir. Kamu bisa mengatur kecepatan ketukan.</p>
+            </div>
+
+            <!-- Songs List View -->
+            <div class="songs-list-container" id="songs-list-container">
+                <div class="songs-search-bar card-panel">
+                    <input type="text" id="song-search-input" placeholder="Cari judul lagu atau penyanyi..." class="form-input" data-i18n-placeholder="songs_search_placeholder">
+                </div>
+
+                <div class="songs-grid" id="songs-grid">
+                    <!-- Populated by JS -->
+                </div>
+            </div>
+
+            <!-- Songs Play Along View -->
+            <div class="song-player-container card-panel hidden" id="song-player-container">
+                <div class="song-player-header">
+                    <button class="btn btn-outline btn-sm" id="btn-song-back" data-i18n="songs_btn_back">← Kembali ke Daftar Lagu</button>
+                    <div>
+                        <h2 id="player-song-title">Judul Lagu</h2>
+                        <p id="player-song-artist" class="artist-subtitle">Penyanyi</p>
+                    </div>
+                    <div class="song-metronome-status" id="song-metronome-indicator">
+                        Tempo: <span id="song-current-bpm">100</span> BPM
+                    </div>
+                </div>
+
+                <!-- Controls Bar -->
+                <div class="player-controls-bar">
+                    <div class="controls-left">
+                        <button class="btn btn-primary" id="btn-song-play-pause" data-i18n="songs_btn_play">Mulai Bermain ▶</button>
+                        <button class="btn btn-secondary" id="btn-song-restart">Restart ↺</button>
+                    </div>
+                    <div class="controls-middle">
+                        <label for="song-tempo-slider" data-i18n="songs_label_speed">Atur Kecepatan (Tempo):</label>
+                        <div class="tempo-control-wrapper">
+                            <input type="range" id="song-tempo-slider" min="40" max="180" value="100" class="form-range">
+                            <span class="tempo-display"><span id="song-tempo-display-val">100</span> BPM</span>
+                        </div>
+                    </div>
+                    <div class="controls-right">
+                        <button class="btn btn-outline btn-sm" id="btn-song-toggle-metronome" data-i18n="songs_label_metronome_off">Metronome Tik: OFF</button>
+                    </div>
+                </div>
+
+                <!-- Scrolling Sheet Music / Chord Lyrics -->
+                <div class="song-sheet-wrapper" id="song-sheet-wrapper">
+                    <div class="song-scroller" id="song-scroller">
+                        <!-- Loaded dynamically via JS -->
+                    </div>
+                </div>
+
+                <!-- Chord Help Overlay footer -->
+                <div class="song-chord-help" id="song-chord-help">
+                    <div class="chord-help-title" data-i18n="songs_help_header">Chord yang digunakan (klik untuk cara main):</div>
+                    <div class="chord-help-list" id="song-chord-help-list">
+                        <!-- Populated by JS -->
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- ================= METRONOME SECTION ================= -->
+        <section id="section-metronome" class="app-section">
+            <div class="section-header">
+                <h2 data-i18n="metronome_title">Visual Metronome</h2>
+                <p data-i18n="metronome_subtitle">Latih ketepatan waktu dengan ketukan metronome visual-suara berpresisi tinggi.</p>
+            </div>
+
+            <div class="metronome-layout">
+                <!-- Metronome Left View -->
+                <div class="metronome-display-panel card-panel">
+                    <!-- Visual beat pendulum / indicator -->
+                    <div class="metro-visualizer-container">
+                        <div class="metro-pendulum-track">
+                            <div class="metro-pendulum-rod" id="metro-pendulum">
+                                <div class="metro-pendulum-weight"></div>
+                            </div>
+                        </div>
+                        
+                        <div class="metro-dots-row" id="metro-dots-row">
+                            <!-- Populated by JS (e.g. 4 dots for 4/4 time signature) -->
+                        </div>
+                    </div>
+
+                    <div class="metro-bpm-display">
+                        <div class="metro-bpm-number" id="metro-bpm-val">120</div>
+                        <div class="metro-bpm-label">BPM</div>
+                        <div class="metro-tempo-term" id="metro-tempo-term">Moderato</div>
+                    </div>
+                </div>
+
+                <!-- Metronome Controls Panel -->
+                <div class="metronome-settings-panel card-panel">
+                    <h3 data-i18n="metronome_settings_title">Atur Metronome</h3>
+                    
+                    <div class="setting-row">
+                        <label for="metro-bpm-range">Tempo (BPM)</label>
+                        <div class="bpm-slider-group">
+                            <button class="btn btn-sm btn-outline" id="btn-metro-bpm-minus">-</button>
+                            <input type="range" id="metro-bpm-range" min="40" max="240" value="120" class="form-range flex-grow">
+                            <button class="btn btn-sm btn-outline" id="btn-metro-bpm-plus">+</button>
+                        </div>
+                    </div>
+
+                    <div class="setting-grid">
+                        <div class="control-group">
+                            <label for="metro-time-sig" data-i18n="metronome_label_signature">Ketukan (Time Signature):</label>
+                            <select id="metro-time-sig" class="form-select">
+                                <option value="2" data-i18n="metronome_sig_march">2/4 (Maret)</option>
+                                <option value="3" data-i18n="metronome_sig_waltz">3/4 (Waltz)</option>
+                                <option value="4" data-i18n="metronome_sig_standard" selected>4/4 (Standard)</option>
+                                <option value="6" data-i18n="metronome_sig_slowrock">6/8 (Slow Rock)</option>
+                            </select>
+                        </div>
+
+                        <div class="control-group">
+                            <label for="metro-sound-select" data-i18n="metronome_label_sound">Bunyi Tik:</label>
+                            <select id="metro-sound-select" class="form-select">
+                                <option value="woodblock" data-i18n="metronome_sound_woodblock">Woodblock (Rekomendasi)</option>
+                                <option value="beep" data-i18n="metronome_sound_beep">Beep Digital</option>
+                                <option value="drum" data-i18n="metronome_sound_drum">Hi-hat Drum</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <div class="tap-tempo-area">
+                        <p data-i18n="metronome_label_tap">Atau ketuk berulang kali sesuai tempo lagumu:</p>
+                        <button class="btn btn-secondary btn-block" id="btn-metro-tap">Tap Tempo</button>
+                    </div>
+
+                    <div class="metro-actions">
+                        <button class="btn btn-primary btn-block btn-lg" id="btn-metro-play-pause" data-i18n="metronome_btn_play">Mulai Metronome ▶</button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- ================= STRUMMING PATTERN VISUALIZER ================= -->
+            <div class="strum-guide-panel card-panel mt-4" id="strum-guide-panel">
+                <div class="strum-guide-header">
+                    <div class="strum-header-info">
+                        <span class="badge-tag" data-i18n="strum_badge">Rhythm Trainer</span>
+                        <h3 data-i18n="strum_title">Panduan Pola Genjrengan (Strumming Pattern)</h3>
+                        <p class="strum-subtitle" data-i18n="strum_subtitle">Pilih pola genjrengan lagu populer dan ikuti ritme panah visual yang menyala selaras dengan metronome!</p>
+                    </div>
+                    <div class="strum-select-wrapper">
+                        <label for="strum-pattern-select" data-i18n="strum_select_label">Pilih Pola:</label>
+                        <select id="strum-pattern-select" class="form-select">
+                            <option value="island">Island Strum (↓  ↓ ↑  ↑ ↓ ↑) - Populer</option>
+                            <option value="pop">Pop / Folk Basic (↓  ↓  ↓ ↑ ↓ ↑)</option>
+                            <option value="ballad">Campfire Ballad (↓  ↓ ↑  ↓ ↑)</option>
+                            <option value="waltz">3/4 Waltz Folk (↓  ↓ ↑ ↓ ↑)</option>
+                            <option value="steady">Steady 4 Down (↓  ↓  ↓  ↓)</option>
+                        </select>
+                    </div>
+                </div>
+
+                <!-- Interactive real-time strumming arrows -->
+                <div class="strum-arrows-container" id="strum-arrows-container">
+                    <!-- Populated dynamically via JS -->
+                </div>
+
+                <div class="strum-pattern-tips" id="strum-pattern-tips">
+                    <span class="tips-icon"><svg class="ui-icon ui-icon-sm" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 8v4"/><path d="M12 16h.01"/></svg></span>
+                    <span id="strum-tips-text" data-i18n="strum_tip_island">Sangat pas untuk lagu santai dan ceria seperti 'I'm Yours' (Jason Mraz) atau 'Riptide'.</span>
+                </div>
+            </div>
+        </section>
+        
+        <!-- ================= EAR TRAINING SECTION ================= -->
+        <section id="section-ear-training" class="app-section">
+            <div class="section-header">
+                <h2 data-i18n="ear_title">Quiz Arena: Suara & Bentuk Chord</h2>
+                <p data-i18n="ear_subtitle">Uji ketajaman telinga dan pengenalan bentuk visual jarimu bersama Melo!</p>
+            </div>
+
+            
+            <!-- Quiz Mode Switcher -->
+            <div class="quiz-mode-switch-wrapper">
+                <div class="quiz-mode-tabs">
+                    <button class="quiz-mode-tab active" id="btn-tab-ear" data-mode="ear">
+                        <svg class="ui-icon ui-icon-sm" viewBox="0 0 24 24"><path d="M11 5 6 9H2v6h4l5 4V5Z"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg>
+                        <span data-i18n="tab_ear_quiz">Ear Training (Suara)</span>
+                    </button>
+                    <button class="quiz-mode-tab" id="btn-tab-shape" data-mode="shape">
+                        <svg class="ui-icon ui-icon-sm" viewBox="0 0 24 24"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg>
+                        <span data-i18n="tab_shape_quiz">Chord Shape Quiz (Bentuk Jari)</span>
+                    </button>
+                </div>
+            </div>
+
+            <div class="ear-training-layout">
+                <!-- Ear Training Panel Card -->
+                <div class="ear-panel card-panel" id="ear-panel">
+                    
+                    <!-- Startup Screen -->
+                    <div class="ear-view" id="ear-view-start">
+                        <div class="ear-welcome-mascot"><svg class="ui-icon" viewBox="0 0 24 24"><path d="M11 5 6 9H2v6h4l5 4V5Z"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg></div>
+                        <h3 data-i18n="ear_start_title">Siap Uji Pendengaranmu?</h3>
+                        <p data-i18n="ear_start_desc">Kami akan memainkan 5 chord gitar secara acak. Tugasmu adalah menebak chord tersebut dengan tepat dari 4 pilihan jawaban.</p>
+                        
+                        <!-- Difficulty Selection -->
+                        <div class="ear-difficulty-selection">
+                            <label class="difficulty-label" data-i18n="ear_label_difficulty">Pilih Tingkat Kesulitan:</label>
+                            <div class="difficulty-buttons-group">
+                                <button class="btn-diff active" data-difficulty="easy" data-i18n="ear_diff_easy">Mudah</button>
+                                <button class="btn-diff" data-difficulty="medium" data-i18n="ear_diff_medium">Sedang</button>
+                                <button class="btn-diff" data-difficulty="hard" data-i18n="ear_diff_hard">Sulit</button>
+                            </div>
+                        </div>
+
+                        <button class="btn btn-primary btn-block" id="btn-ear-start" data-i18n="ear_btn_start">Mulai Kuis Ear Training</button>
+                    </div>
+
+                    <!-- Active Quiz Screen -->
+                    <div class="ear-view hidden" id="ear-view-quiz">
+                        <!-- Duolingo style progress bar -->
+                        <div class="quiz-progress-wrapper">
+                            <div class="quiz-progress-info">
+                                <span class="progress-question"><span data-i18n="ear_question_count">Soal</span> <span id="ear-question-num">1</span>/5</span>
+                                <span class="progress-score"><span data-i18n="ear_score_label">Skor</span>: <span id="ear-score-num">0</span></span>
+                            </div>
+                            <div class="quiz-progress-track">
+                                <div class="quiz-progress-bar" id="ear-progress-bar" style="width: 20%;"></div>
+                            </div>
+                        </div>
+
+                        <!-- Horizontal Split Body -->
+                        <div class="quiz-horizontal-body">
+                            <!-- Left Column: Sound Player Media -->
+                            <div class="quiz-col-media">
+                                <div class="quiz-sound-area">
+                                    <button class="ear-play-btn" id="btn-ear-play-sound" aria-label="Putar suara chord">
+                                        <div class="pulse-ring"></div>
+                                        <span class="sound-icon"><svg class="ui-icon" style="width:28px;height:28px;" viewBox="0 0 24 24"><path d="M11 5 6 9H2v6h4l5 4V5Z"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg></span>
+                                    </button>
+                                    <p class="quiz-instruction-text" data-i18n="ear_btn_play_sound" style="text-align: center;">Putar Suara Chord</p>
+                                </div>
+                            </div>
+
+                            <!-- Right Column: Interactive Options & Feedback -->
+                            <div class="quiz-col-interactive">
+                                <!-- 2x2 Options Grid -->
+                                <div class="quiz-options-grid" id="ear-options-grid">
+                                    <!-- Populated dynamically via JS -->
+                                </div>
+
+                                <!-- Mascot Feedback Panel -->
+                                <div class="quiz-feedback-box">
+                                    <div class="melo-feedback-mascot">
+                                        <img src="assets/mascot/MELO-THINKING.png" alt="Melo Mascot" class="ear-melo-img" id="ear-melo-img">
+                                    </div>
+                                    <div class="melo-feedback-text" id="ear-melo-text" data-i18n="ear_mascot_ready">
+                                        Dengarkan baik-baik ya, lalu tebak chord-nya! 👂
+                                    </div>
+                                </div>
+
+                                <!-- Action Button -->
+                                <div class="quiz-actions hidden" id="ear-quiz-actions">
+                                    <button class="btn btn-primary btn-block" id="btn-ear-next" data-i18n="ear_btn_next">Lanjut ke Soal Berikutnya ➔</button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Summary Screen -->
+                    <div class="ear-view hidden" id="ear-view-summary">
+                        <div class="ear-summary-mascot-wrapper">
+                            <div class="ear-summary-bubble-box">
+                                <span data-i18n="ear_summary_pride">Aku bangga padamu! 🥳</span>
+                            </div>
+                            <img src="assets/mascot/MELO-CLAPPING.png" alt="Melo Mascot" class="ear-summary-melo-img">
+                        </div>
+                        <h3 data-i18n="ear_summary_title">Hasil Kuis Ear Training</h3>
+                        <p data-i18n="ear_summary_desc">Selamat! Kamu telah menyelesaikan kuis ear training. Berikut adalah pencapaianmu:</p>
+                        
+                        <div class="ear-score-box">
+                            <div class="final-score-value"><span id="ear-final-score">0</span> / 5</div>
+                            <div class="final-score-comment" id="ear-final-comment">Hebat sekali pendengaranmu!</div>
+                        </div>
+
+                        <div class="ear-summary-actions">
+                            <button class="btn btn-primary" id="btn-ear-restart" data-i18n="ear_btn_restart">Ulangi Kuis</button>
+                            <button class="btn btn-outline" id="btn-ear-home" data-i18n="ear_btn_home">Kembali ke Dashboard</button>
+                        </div>
+                    </div>
+
+                </div>
+
+                <!-- Chord Shape Quiz Panel Card -->
+                <div class="ear-panel card-panel hidden" id="shape-panel">
+                    
+                    <!-- Startup Screen -->
+                    <div class="shape-view" id="shape-view-start">
+                        <div class="ear-welcome-mascot"><svg class="ui-icon" viewBox="0 0 24 24"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg></div>
+                        <h3 data-i18n="shape_start_title">Tebak Nama Chord dari Bentuk Jarinya!</h3>
+                        <p data-i18n="shape_start_desc">Melo akan menampilkan diagram kunci gitar tanpa nama. Tugasmu adalah menebak kunci yang tepat berdasarkan letak fret dan penomoran jarinya!</p>
+                        
+                        <!-- Difficulty Selection -->
+                        <div class="ear-difficulty-selection">
+                            <label class="difficulty-label" data-i18n="ear_label_difficulty">Pilih Tingkat Kesulitan:</label>
+                            <div class="difficulty-buttons-group">
+                                <button class="btn-diff btn-diff-shape active" data-difficulty="easy" data-i18n="ear_diff_easy">Mudah</button>
+                                <button class="btn-diff btn-diff-shape" data-difficulty="medium" data-i18n="ear_diff_medium">Sedang</button>
+                                <button class="btn-diff btn-diff-shape" data-difficulty="hard" data-i18n="ear_diff_hard">Sulit</button>
+                            </div>
+                        </div>
+
+                        <button class="btn btn-primary btn-block" id="btn-shape-start" data-i18n="shape_btn_start">Mulai Kuis Bentuk Chord</button>
+                    </div>
+
+                    <!-- Active Quiz Screen -->
+                    <div class="shape-view hidden" id="shape-view-quiz">
+                        <!-- Progress bar -->
+                        <div class="quiz-progress-wrapper">
+                            <div class="quiz-progress-info">
+                                <span class="progress-question"><span data-i18n="ear_question_count">Soal</span> <span id="shape-question-num">1</span>/5</span>
+                                <span class="progress-score"><span data-i18n="ear_score_label">Skor</span>: <span id="shape-score-num">0</span></span>
+                            </div>
+                            <div class="quiz-progress-track">
+                                <div class="quiz-progress-bar" id="shape-progress-bar" style="width: 20%;"></div>
+                            </div>
+                        </div>
+
+                        <!-- Horizontal Split Body -->
+                        <div class="quiz-horizontal-body">
+                            <!-- Left Column: Mystery SVG Diagram -->
+                            <div class="quiz-col-media">
+                                <div class="shape-svg-wrapper">
+                                    <svg class="shape-quiz-svg" id="shape-quiz-svg" viewBox="0 0 200 240"></svg>
+                                </div>
+                            </div>
+
+                            <!-- Right Column: Interactive Options & Feedback -->
+                            <div class="quiz-col-interactive">
+                                <p class="quiz-instruction-text" data-i18n="shape_instruction">Chord apakah yang memiliki posisi jari seperti ini?</p>
+
+                                <!-- 2x2 Options Grid -->
+                                <div class="quiz-options-grid" id="shape-options-grid">
+                                    <!-- Populated dynamically via JS -->
+                                </div>
+
+                                <!-- Mascot Feedback Panel -->
+                                <div class="quiz-feedback-box">
+                                    <div class="melo-feedback-mascot">
+                                        <img src="assets/mascot/MELO-THINKING.png" alt="Melo Mascot" class="ear-melo-img" id="shape-melo-img">
+                                    </div>
+                                    <div class="melo-feedback-text" id="shape-melo-text" data-i18n="shape_mascot_ready">
+                                        Perhatikan letak fret dan nomor jarinya ya! 🧐
+                                    </div>
+                                </div>
+
+                                <!-- Action Button -->
+                                <div class="quiz-actions hidden" id="shape-quiz-actions">
+                                    <button class="btn btn-primary btn-block" id="btn-shape-next" data-i18n="ear_btn_next">Lanjut ke Soal Berikutnya ➔</button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Summary Screen -->
+                    <div class="shape-view hidden" id="shape-view-summary">
+                        <div class="ear-summary-mascot-wrapper">
+                            <div class="ear-summary-bubble-box">
+                                <span data-i18n="shape_summary_bubble">Mata jeli seperti elang! 🦅</span>
+                            </div>
+                            <img src="assets/mascot/MELO-CLAPPING.png" alt="Melo Mascot" class="ear-summary-melo-img">
+                        </div>
+                        <h3 data-i18n="shape_summary_title">Hasil Kuis Bentuk Chord</h3>
+                        <p data-i18n="shape_summary_desc">Keren! Kamu sudah melatih ingatan visual bentuk jarimu:</p>
+                        
+                        <div class="ear-score-box">
+                            <div class="final-score-value"><span id="shape-final-score">0</span> / 5</div>
+                            <div class="final-score-comment" id="shape-final-comment">Visual memory kamu luar biasa!</div>
+                        </div>
+
+                        <div class="ear-summary-actions">
+                            <button class="btn btn-primary" id="btn-shape-restart" data-i18n="ear_btn_restart">Ulangi Kuis</button>
+                            <button class="btn btn-outline" id="btn-shape-home" data-i18n="ear_btn_home">Kembali ke Dashboard</button>
+                        </div>
+                    </div>
+
+                </div>
+            </div>
+        </section>
+
+    </main>
+
+    <!-- Footer -->
+    <footer class="main-footer">
+        <div class="footer-container">
+            <div class="footer-logo">
+                <img src="assets/mascot/LITTLE_NOTES_STUDIO-removebg-preview.png" alt="Little Notes Studio Logo" class="footer-logo-img">
+                <h3>Little Notes Studio</h3>
+                <p data-i18n="footer_desc">Belajar gitar jadi lebih gembira, interaktif, dan mudah dimengerti.</p>
+            </div>
+            
+            <div class="footer-contact">
+                <h4>Address & Contacts</h4>
+                <p><strong>Address:</strong> Surabaya, Indonesia</p>
+                <p><strong>Contacts:</strong> littlenotesstudio@gmail.com, 081234567890</p>
+            </div>
+            
+            <div class="footer-contact">
+                <h4>Our Social Media</h4>
+                <ul class="footer-social-list">
+                    <li><a href="#">Instagram</a></li>
+                    <li><a href="#">Facebook</a></li>
+                    <li><a href="#">Twitter</a></li>
+                    <li><a href="#">Tiktok</a></li>
+                </ul>
+            </div>
+        </div>
+        
+        <!-- Centered Copyright Bar -->
+        <div class="footer-bottom">
+            <p class="copyright-text">&copy; 2026 Little Notes Studio</p>
+        </div>
+    </footer>
+
+    <!-- App Script -->
+    <script src="app.js"></script>
+</body>
+</html>
