@@ -3452,8 +3452,12 @@ async function askGemini(userPrompt) {
             if (proxyRes.ok && proxyData.reply) {
                 return proxyData.reply;
             }
-            // If server responded with a real error on production, surface it clearly
+            // If Google is temporarily overloaded (503/429), gracefully fall back to offline Melo instead of showing an ugly error
             if (!isLocalStaticDev()) {
+                if (proxyData.retryable || proxyRes.status === 503 || proxyRes.status === 429) {
+                    console.warn("Gemini temporarily busy, using graceful local Melo fallback:", proxyData.error);
+                    return getMockMeloResponse(userPrompt);
+                }
                 throw new Error(proxyData.error || `HTTP status ${proxyRes.status}`);
             }
         } else if (!isLocalStaticDev() && proxyRes.ok) {
@@ -3461,10 +3465,8 @@ async function askGemini(userPrompt) {
         }
     } catch (proxyError) {
         if (!isLocalStaticDev()) {
-            console.error("Melo API Error:", proxyError);
-            return currentLanguage === 'id'
-                ? `Ups, Melo agak pusing! (Detail: ${proxyError.message}). Coba periksa pengaturan GEMINI_API_KEY di Vercel.`
-                : `Oops, Melo got a little dizzy! (Detail: ${proxyError.message}). Please check your GEMINI_API_KEY setting on Vercel.`;
+            console.warn("Melo API fallback triggered:", proxyError);
+            return getMockMeloResponse(userPrompt);
         }
     }
 
@@ -3473,7 +3475,7 @@ async function askGemini(userPrompt) {
         return getMockMeloResponse(userPrompt);
     }
 
-    const url = 'https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent';
+    const url = 'https://generativelanguage.googleapis.com/v1beta/models/gemini-flash-latest:generateContent';
     
     // System instruction to guide Gemini to act as Melo
     const systemInstruction = 
