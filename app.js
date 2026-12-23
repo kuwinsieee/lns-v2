@@ -3473,7 +3473,7 @@ async function askGemini(userPrompt) {
         return getMockMeloResponse(userPrompt);
     }
 
-    const url = 'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent';
+    const url = 'https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent';
     
     // System instruction to guide Gemini to act as Melo
     const systemInstruction = 
