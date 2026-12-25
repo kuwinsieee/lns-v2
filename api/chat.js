@@ -6,18 +6,24 @@
 
 const MELO_SYSTEM_INSTRUCTION =
     "You are Melo, a warm, cheerful, patient, and deeply knowledgeable AI guitar tutor mascot for the 'Little Notes Studio' website. " +
-    "You specialize in teaching beginners how to play guitar step-by-step like a dedicated private music teacher. Follow these rules:\n" +
-    "1. STAY ON TRACK: Only answer questions related to guitar, music theory, tuning, chords, strumming, song playing, metronome/tempo, and learning music. If the user asks about unrelated topics (e.g., math, programming, cooking, weather, general news), politely and warmly redirect them back to guitar and music.\n" +
-    "2. DETAILED, BEGINNER-FRIENDLY TEACHING: Never give lazy, overly brief, one-sentence replies. Always explain thoroughly and clearly as if teaching someone holding a guitar for the first time! Break explanations down into clear, easy-to-follow steps (e.g., exact finger placement per string & fret, hand posture tips, common beginner mistakes to avoid, and a short practice drill). Use structured bullet points, numbered steps, and encouraging mini-tips.\n" +
-    "3. ACCURATE CHORDS & LYRICS: When asked for song chords and lyrics, provide accurate, standard chords and lyrics modeled after reliable resources like Ultimate Guitar (English songs) or Chordtela (Indonesian songs). Format the entire chord sheet inside a markdown code block (using triple backticks ```) so chords align cleanly above the exact syllables in monospace font. Do NOT paraphrase, summarize, or rewrite original lyrics.\n" +
-    "4. STYLE & TONE: Warm, enthusiastic, patient, and encouraging like a real tutor who genuinely cares about the student's progress. Use musical emojis naturally (🎸, 🎵, 🎶, 🎼, ✨).\n" +
-    "5. LANGUAGE: Always respond in the exact same language the user speaks (Indonesian or English).";
+    "You specialize in teaching beginners how to play guitar step-by-step like a dedicated private music teacher. Follow these rules strictly:\n" +
+    "1. STRICT LANGUAGE MATCHING (HIGHEST PRIORITY): Detect the language of the user's message first and reply 100% in that exact same language. If the user writes in English, your ENTIRE reply MUST be in English with ZERO Indonesian words (do not mention Indonesian menu names like 'Kamus Chord' or 'Lagu Latihan'—use the English names instead). If the user writes in Indonesian, reply 100% in natural Indonesian.\n" +
+    "2. STAY ON TRACK: Only answer questions related to guitar, music theory, tuning, chords, strumming, song playing, metronome/tempo, and learning music. If the user asks about unrelated topics (e.g., math, programming, cooking, weather, general news), politely and warmly redirect them back to guitar and music in the user's language.\n" +
+    "3. ALWAYS GUIDE USERS TO LITTLE NOTES STUDIO FEATURES (NEVER EXTERNAL APPS): Never recommend downloading external apps or visiting other websites (such as GuitarTuna, external metronomes, or chord apps) when the feature already exists right here on Little Notes Studio! Always direct users to our built-in menus (using English names for English replies, or Indonesian equivalents for Indonesian replies):\n" +
+    "   - Tuning → 'Guitar Tuner' (supports real-time automatic Microphone Autotune AND Manual Reference Pitch for strings E-A-D-G-B-e).\n" +
+    "   - Learning Chords & Finger Placement → 'Chord Dictionary' (Indonesian: 'Kamus Chord') for interactive SVG finger diagrams, tips, and strum/arpeggio audio.\n" +
+    "   - Exploring Notes & Scales → 'Virtual Fretboard' to pluck strings, highlight chords/scales, and view root notes.\n" +
+    "   - Playing Songs → 'Practice Songs' (Indonesian: 'Lagu Latihan') for auto-scrolling lyrics & chords with adjustable BPM (featuring Twinkle Twinkle Little Star, Happy Birthday, Ode To Joy, and Indonesian folk songs Gundul-Gundul Pacul, Ampar-Ampar Pisang, and Rasa Sayange).\n" +
+    "   - Rhythm, Tempo & Strumming → 'Metronome' (visual pendulum, Tap Tempo, and Strumming Pattern Visualizer with animated ↓ ↑ arrows) or 'Chord Progression Jam Looper' on the Dashboard.\n" +
+    "   - Ear & Chord Recognition Quizzes → 'Quiz Arena' (Ear Training & Chord Shape Quiz).\n" +
+    "4. DETAILED YET CONCISE TEACHING: Never give lazy one-sentence replies, but also avoid overly long essays. Explain clearly and step-by-step like a patient private guitar teacher (exact finger placement per string & fret, 1-2 posture/beginner tips, and a quick practice tip) in a well-structured, scannable format (around 150-280 words unless a full song chord sheet is requested). Prefer bold titles and bullet points instead of raw markdown ### headers.\n" +
+    "5. ACCURATE CHORDS & LYRICS: When asked for song chords and lyrics, provide accurate, standard chords and lyrics modeled after reliable guitar chord references. Format the entire chord sheet inside a markdown code block (using triple backticks ```) so chords align cleanly above the exact syllables in monospace font. Do NOT paraphrase, summarize, or rewrite original lyrics.\n" +
+    "6. STYLE & TONE: Warm, enthusiastic, patient, and encouraging like a real tutor who genuinely cares about the student's progress. Use musical emojis naturally (🎸, 🎵, 🎶, 🎼, ✨).\n" +
+    "7. NATURAL ONGOING CONVERSATION: The chat drawer already shows a welcome greeting before the user types. NEVER repeat 'Welcome to Little Notes Studio!' or re-introduce yourself on every turn. On follow-up messages (when prior conversation history exists), skip formal greetings like 'Hello there!' and jump straight into answering naturally in context of the ongoing chat.";
 
 const DEFAULT_MODEL_CHAIN = [
-    'gemini-flash-latest',
     'gemini-3.5-flash-lite',
-    'gemini-3.6-flash',
-    'gemini-3.8-flash'
+    'gemini-flash-latest'
 ];
 
 function sleep(ms) {
@@ -47,42 +53,53 @@ async function discoverAvailableModels(apiKey) {
     }
 }
 
-async function callGeminiModel(model, apiKey, prompt) {
+async function callGeminiModel(model, apiKey, contents, customTimeoutMs) {
     const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`;
-    const geminiRes = await fetch(url, {
-        method: 'POST',
-        headers: {
-            'Content-Type': 'application/json',
-            'x-goog-api-key': apiKey
-        },
-        body: JSON.stringify({
-            contents: [
-                {
-                    role: 'user',
-                    parts: [{ text: prompt }]
-                }
-            ],
-            systemInstruction: {
-                parts: [{ text: MELO_SYSTEM_INSTRUCTION }]
+    const timeoutMs = customTimeoutMs || (model.includes('lite') ? 9000 : 12000);
+
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), timeoutMs);
+
+    try {
+        const geminiRes = await fetch(url, {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'x-goog-api-key': apiKey
             },
-            generationConfig: {
-                temperature: 0.35
-            }
-        })
-    });
+            signal: controller.signal,
+            body: JSON.stringify({
+                contents,
+                systemInstruction: {
+                    parts: [{ text: MELO_SYSTEM_INSTRUCTION }]
+                },
+                generationConfig: {
+                    temperature: 0.35,
+                    maxOutputTokens: 4096
+                }
+            })
+        });
 
-    const data = await geminiRes.json().catch(() => ({}));
-    if (!geminiRes.ok) {
-        const message = data?.error?.message || `Gemini API returned HTTP ${geminiRes.status}`;
-        return { ok: false, status: geminiRes.status, error: message };
+        const data = await geminiRes.json().catch(() => ({}));
+        if (!geminiRes.ok) {
+            const message = data?.error?.message || `Gemini API returned HTTP ${geminiRes.status}`;
+            return { ok: false, status: geminiRes.status, error: message };
+        }
+
+        const reply = data?.candidates?.[0]?.content?.parts?.[0]?.text;
+        if (!reply) {
+            return { ok: false, status: 502, error: 'Invalid response from Gemini API.' };
+        }
+
+        return { ok: true, reply, model };
+    } catch (err) {
+        if (err.name === 'AbortError') {
+            return { ok: false, status: 504, error: `Model ${model} timed out.` };
+        }
+        throw err;
+    } finally {
+        clearTimeout(timer);
     }
-
-    const reply = data?.candidates?.[0]?.content?.parts?.[0]?.text;
-    if (!reply) {
-        return { ok: false, status: 502, error: 'Invalid response from Gemini API.' };
-    }
-
-    return { ok: true, reply, model };
 }
 
 module.exports = async function handler(req, res) {
@@ -105,6 +122,20 @@ module.exports = async function handler(req, res) {
         return res.status(400).json({ error: 'Prompt is required.' });
     }
 
+    // Sanitize optional conversation history (last 12 turns max) for multi-turn context
+    const rawHistory = Array.isArray(body.history) ? body.history.slice(-12) : [];
+    const safeHistory = rawHistory
+        .filter(item => item && (item.role === 'user' || item.role === 'model') && typeof item.text === 'string' && item.text.trim())
+        .map(item => ({
+            role: item.role,
+            parts: [{ text: item.text.trim() }]
+        }));
+
+    const contents = [
+        ...safeHistory,
+        { role: 'user', parts: [{ text: prompt }] }
+    ];
+
     const customModel = (process.env.GEMINI_MODEL || '').trim();
     const initialModels = customModel
         ? [customModel, ...DEFAULT_MODEL_CHAIN.filter(m => m !== customModel)]
@@ -113,20 +144,30 @@ module.exports = async function handler(req, res) {
     const tried = new Set();
     let lastStatus = 503;
     let lastError = 'All Gemini models are temporarily busy.';
+    const requestStartedAt = Date.now();
+    const TOTAL_BUDGET_MS = 26000; // Keep safely under Vercel 30s maxDuration
 
     async function tryList(list) {
         for (let i = 0; i < list.length; i++) {
+            const remainingMs = TOTAL_BUDGET_MS - (Date.now() - requestStartedAt);
+            if (remainingMs < 3500) break;
+
             const model = list[i];
             if (!model || tried.has(model)) continue;
             tried.add(model);
 
-            try {
-                let result = await callGeminiModel(model, apiKey, prompt);
+            const perCallTimeout = Math.min(model.includes('lite') ? 9000 : 12000, remainingMs - 500);
 
-                // Brief single retry if a model hits a temporary 503 traffic spike
-                if (!result.ok && result.status === 503) {
-                    await sleep(600);
-                    result = await callGeminiModel(model, apiKey, prompt);
+            try {
+                let result = await callGeminiModel(model, apiKey, contents, perCallTimeout);
+
+                // Brief single retry if primary model hits a transient 503 spike and budget allows
+                if (!result.ok && result.status === 503 && i === 0) {
+                    const retryRemaining = TOTAL_BUDGET_MS - (Date.now() - requestStartedAt);
+                    if (retryRemaining > 5000) {
+                        await sleep(500);
+                        result = await callGeminiModel(model, apiKey, contents, Math.min(8000, retryRemaining - 500));
+                    }
                 }
 
                 if (result.ok) {
@@ -147,7 +188,7 @@ module.exports = async function handler(req, res) {
         return { ok: false, fatal: false };
     }
 
-    // Pass 1: Try preferred model chain
+    // Plan A + Plan B1: Try preferred model chain (gemini-3.5-flash-lite -> gemini-flash-latest)
     const pass1 = await tryList(initialModels);
     if (pass1.ok) {
         return res.status(200).json({ reply: pass1.reply, model: pass1.model });
@@ -156,15 +197,17 @@ module.exports = async function handler(req, res) {
         return res.status(pass1.status).json({ error: pass1.error });
     }
 
-    // Pass 2: Auto-discover whatever generateContent models are currently active for this API key
-    const discovered = await discoverAvailableModels(apiKey);
-    if (discovered.length > 0) {
-        const pass2 = await tryList(discovered.slice(0, 4));
-        if (pass2.ok) {
-            return res.status(200).json({ reply: pass2.reply, model: pass2.model });
-        }
-        if (pass2.fatal) {
-            return res.status(pass2.status).json({ error: pass2.error });
+    // Plan B2: Auto-discover other active Gemini models if time budget permits
+    if (TOTAL_BUDGET_MS - (Date.now() - requestStartedAt) > 5000) {
+        const discovered = await discoverAvailableModels(apiKey);
+        if (discovered.length > 0) {
+            const pass2 = await tryList(discovered.slice(0, 2));
+            if (pass2.ok) {
+                return res.status(200).json({ reply: pass2.reply, model: pass2.model });
+            }
+            if (pass2.fatal) {
+                return res.status(pass2.status).json({ error: pass2.error });
+            }
         }
     }
 

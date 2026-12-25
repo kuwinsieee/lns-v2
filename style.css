@@ -534,7 +534,7 @@ img {
     font-weight: 600;
 }
 
-/* Talk to Melo Header Button — refined, calm, no shaking */
+/* Talk to Melo Header Button — gentle shake every 2s */
 .talk-to-melo-btn {
     display: inline-flex;
     align-items: center;
@@ -551,6 +551,8 @@ img {
     box-shadow: var(--shadow-xs);
     transition: var(--transition);
     position: relative;
+    animation: melo-gentle-shake 2s ease-in-out infinite;
+    will-change: transform;
 }
 
 .talk-to-melo-btn:hover {
@@ -558,6 +560,21 @@ img {
     border-color: var(--primary);
     color: var(--primary);
     box-shadow: var(--shadow-sm);
+    animation-play-state: paused;
+}
+
+@keyframes melo-gentle-shake {
+    0%, 30%, 100% { transform: translate(0, 0) rotate(0deg); }
+    6% { transform: translate(-1.5px, 0) rotate(-1.2deg); }
+    12% { transform: translate(1.5px, 0) rotate(1.2deg); }
+    18% { transform: translate(-1px, 0) rotate(-0.8deg); }
+    24% { transform: translate(1px, 0) rotate(0.8deg); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .talk-to-melo-btn {
+        animation: none;
+    }
 }
 
 .melo-btn-icon {
@@ -1229,9 +1246,19 @@ img {
     opacity: 1;
 }
 
-.slideshow-container .slide.slide-bg2,
+.slideshow-container .slide.slide-bg1 {
+    background-size: cover;
+    background-position: right 55%;
+}
+
+.slideshow-container .slide.slide-bg2 {
+    background-size: cover;
+    background-position: right 65%;
+}
+
 .slideshow-container .slide.slide-bg4 {
-    background-position: right top;
+    background-size: cover;
+    background-position: right 38%;
 }
 
 .slideshow-overlay {
@@ -1240,10 +1267,12 @@ img {
     background: linear-gradient(
         to right,
         #241611 0%,
-        #241611 28%,
-        rgba(36, 22, 17, 0.9) 42%,
-        rgba(36, 22, 17, 0.45) 66%,
-        rgba(36, 22, 17, 0.08) 100%
+        #241611 36%,
+        rgba(36, 22, 17, 0.94) 45%,
+        rgba(36, 22, 17, 0.62) 56%,
+        rgba(36, 22, 17, 0.24) 68%,
+        rgba(36, 22, 17, 0.06) 84%,
+        rgba(36, 22, 17, 0) 100%
     );
     z-index: 2;
     pointer-events: none;
@@ -3738,4 +3767,23 @@ p {
     background-color: var(--heading);
     border-color: var(--heading);
     color: #FFF8ED;
+}
+
+/* Clean markdown headings & dividers inside Melo chat bubbles */
+.chat-md-heading {
+    font-family: var(--font-heading);
+    font-weight: 600;
+    font-size: 0.96rem;
+    color: var(--heading);
+    margin: 0.7rem 0 0.3rem;
+}
+
+.chat-md-heading:first-child {
+    margin-top: 0;
+}
+
+.chat-md-hr {
+    border: none;
+    border-top: 1px solid var(--border);
+    margin: 0.65rem 0;
 }

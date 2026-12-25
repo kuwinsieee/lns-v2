@@ -2,15 +2,15 @@
    LITTLE NOTES STUDIO - CORE APPLICATION LOGIC
    ========================================== */
 
-// Gemini API key hanya dipakai saat testing lokal (Live Server) lewat config.env.
+// Gemini API key hanya dipakai saat testing lokal (Live Server) lewat config.env (di-ignore .gitignore).
 // Saat di-deploy ke Vercel, chat diproses lewat /api/chat (server-side) sehingga API key 100% tersembunyi.
 let GEMINI_API_KEY = "";
 
-// Helper to check if the Gemini API key has a valid format (must start with AIzaSy or AQ.)
+// Helper to check if a Gemini API key looks configured (supports AIzaSy..., AQ..., etc.)
 function isGeminiKeyValid(key) {
     if (!key) return false;
     const cleanKey = key.trim();
-    return (cleanKey.startsWith("AIzaSy") || cleanKey.startsWith("AQ.")) && !cleanKey.includes("YOUR_");
+    return cleanKey.length >= 20 && !cleanKey.includes("YOUR_") && !cleanKey.includes(" ");
 }
 
 function isLocalStaticDev() {
@@ -19,6 +19,7 @@ function isLocalStaticDev() {
 }
 
 // Load Gemini API Key from config.env dynamically (only for local development using Live Server)
+let envLoadedPromise = null;
 async function loadEnv() {
     if (!isLocalStaticDev()) return;
 
@@ -40,7 +41,7 @@ async function loadEnv() {
                         const parsedValue = value.replace(/^['"]|['"]$/g, '').trim();
                         if (isGeminiKeyValid(parsedValue)) {
                             GEMINI_API_KEY = parsedValue;
-                            console.log("Loaded local GEMINI_API_KEY from config.env");
+                            console.log("[Melo AI] Loaded local GEMINI_API_KEY from config.env");
                         }
                         break;
                     }
@@ -53,7 +54,7 @@ async function loadEnv() {
 }
 
 // Call loadEnv for local dev fallback
-loadEnv();
+envLoadedPromise = loadEnv();
 
 // --- Global State ---
 let audioCtx = null;
@@ -2868,9 +2869,9 @@ const TRANSLATIONS = {
         strum_title: "Panduan Pola Genjrengan (Strumming Pattern)",
         strum_subtitle: "Pilih pola genjrengan lagu populer dan ikuti ritme panah visual yang menyala selaras dengan metronome!",
         strum_select_label: "Pilih Pola:",
-        strum_tip_island: "Sangat pas untuk lagu santai dan ceria seperti 'I'm Yours' (Jason Mraz) atau 'Riptide'.",
+        strum_tip_island: "Sangat pas untuk lagu santai dan ceria.",
         strum_tip_pop: "Pola standar terpopuler di dunia! Dipakai di ribuan lagu pop, akustik, dan folk.",
-        strum_tip_ballad: "Pola syahdu untuk lagu lambat dan ballad akustik seperti 'Perfect' (Ed Sheeran).",
+        strum_tip_ballad: "Pola syahdu untuk lagu lambat dan ballad akustik.",
         strum_tip_waltz: "Ketukan 3/4 mengalun anggun seperti irama dansa waltz.",
         strum_tip_steady: "Genjrengan ke bawah konstan untuk melatih ketukan dasar yang kokoh.",
 
@@ -3072,9 +3073,9 @@ const TRANSLATIONS = {
         strum_title: "Strumming Pattern Guide & Visualizer",
         strum_subtitle: "Select a popular strumming pattern and follow the animated arrows pulsing in sync with the metronome!",
         strum_select_label: "Select Pattern:",
-        strum_tip_island: "Perfect for relaxed and cheerful songs like 'I'm Yours' (Jason Mraz) or 'Riptide'.",
+        strum_tip_island: "Perfect for relaxed and cheerful songs like.",
         strum_tip_pop: "The most popular strumming pattern in the world! Used across thousands of acoustic pop hits.",
-        strum_tip_ballad: "Gentle acoustic flow for slow ballads like 'Perfect' (Ed Sheeran).",
+        strum_tip_ballad: "Gentle acoustic flow for slow ballads.",
         strum_tip_waltz: "Graceful 3/4 waltz rhythm that flows like a dance.",
         strum_tip_steady: "Straight steady down-strums to master fundamental timing.",
 
@@ -3296,7 +3297,7 @@ if (chatBtn && chatDrawer && chatBackdrop && chatCloseBtn) {
     chatBackdrop.addEventListener('click', closeChat);
 }
 
-// Parse basic markdown safely (converts block code, inline code, bold, italic, and newlines to HTML)
+// Parse basic markdown safely (converts headings, rules, bullets, code blocks, bold, italic, and newlines to HTML)
 function parseMarkdown(text) {
     // 1. Escape HTML to prevent XSS vulnerability
     let escaped = text
@@ -3306,27 +3307,36 @@ function parseMarkdown(text) {
         .replace(/"/g, "&quot;")
         .replace(/'/g, "&#039;");
 
-    // 2. Parse Block Code (```code```)
-    escaped = escaped.replace(/```([\s\S]*?)```/g, '<pre><code>$1</code></pre>');
-
-    // 3. Parse Bold (**text**)
-    escaped = escaped.replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>');
-
-    // 4. Parse Italic (*text* or _text_)
-    escaped = escaped.replace(/\*(.*?)\*/g, '<em>$1</em>');
-    escaped = escaped.replace(/_(.*?)_/g, '<em>$1</em>');
-
-    // 5. Parse inline code (`code`)
-    escaped = escaped.replace(/`(.*?)`/g, '<code>$1</code>');
-
-    // 6. Parse Line Breaks (\n)
-    escaped = escaped.replace(/\n/g, '<br>');
-    
-    // Fix line-breaks inside <pre> tags (since <pre> already renders newlines, <br> will cause double spacing)
-    escaped = escaped.replace(/<pre><br>([\s\S]*?)<\/pre>/g, '<pre>$1</pre>');
-    escaped = escaped.replace(/<pre>([\s\S]*?)<\/pre>/g, (match, content) => {
-        return '<pre>' + content.replace(/<br>/g, '\n') + '</pre>';
+    // 2. Temporarily extract fenced code blocks so formatting rules don't touch chord alignments
+    const codeBlocks = [];
+    escaped = escaped.replace(/```(?:[a-zA-Z0-9_-]*\n)?([\s\S]*?)```/g, (_, code) => {
+        const idx = codeBlocks.length;
+        codeBlocks.push(`<pre><code>${code.replace(/^\n+|\n+$/g, '')}</code></pre>`);
+        return `@@CODEBLOCK_${idx}@@`;
     });
+
+    // 3. Parse Headings (#, ##, ###) and Horizontal Rules (---, ***)
+    escaped = escaped.replace(/^\s*#{1,6}\s+(.+)$/gm, '<div class="chat-md-heading">$1</div>');
+    escaped = escaped.replace(/^\s*(?:-{3,}|\*{3,})\s*$/gm, '<hr class="chat-md-hr">');
+
+    // 4. Parse Bullet List items (* item or - item) before italic parsing
+    escaped = escaped.replace(/^\s*[\*\-]\s+(.+)$/gm, '• $1');
+
+    // 5. Parse Bold (**text**) and Italic (*text* or _text_)
+    escaped = escaped.replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>');
+    escaped = escaped.replace(/\*([^\*\n]+)\*/g, '<em>$1</em>');
+    escaped = escaped.replace(/_([^_\n]+)_/g, '<em>$1</em>');
+
+    // 6. Parse inline code (`code`)
+    escaped = escaped.replace(/`([^`\n]+)`/g, '<code>$1</code>');
+
+    // 7. Parse Line Breaks (\n) and clean extra breaks around block elements
+    escaped = escaped.replace(/\n/g, '<br>');
+    escaped = escaped.replace(/(<br>)+(<div class="chat-md-heading">|<hr class="chat-md-hr">)/g, '$2');
+    escaped = escaped.replace(/(<\/div>|<hr class="chat-md-hr">)(<br>)+/g, '$1');
+
+    // 8. Restore fenced code blocks intact
+    escaped = escaped.replace(/@@CODEBLOCK_(\d+)@@/g, (_, idx) => codeBlocks[Number(idx)]);
 
     return escaped;
 }
@@ -3375,121 +3385,160 @@ function getMockMeloResponse(userPrompt) {
     
     // Check if the prompt is off-track (does not contain guitar/music-related keywords)
     const onTrackKeywords = [
-        "halo", "hai", "hello", "hi", 
-        "chord", "kunci", "fret", "senar", "string",
-        "stem", "tuner", "tune", "suara", "frekuensi", "pitch",
-        "metronome", "tempo", "bpm", "ketukan", "ritme",
-        "sejarah", "history", "asal",
-        "lagu", "song", "nyanyi", "gitar", "guitar", "musik", "music"
+        "halo", "hai", "hello", "hi",
+        "chord", "kunci", "fret", "senar", "string", "scale", "tangga nada",
+        "stem", "tuner", "tune", "tuning", "suara", "frekuensi", "pitch",
+        "metronome", "tempo", "bpm", "ketukan", "ritme", "rhythm", "strum", "genjreng",
+        "loop", "progresi", "progression", "quiz", "kuis", "ear", "shape",
+        "sejarah", "history", "asal", "pemula", "beginner", "jari", "finger",
+        "lagu", "song", "nyanyi", "gitar", "guitar", "musik", "music", "gundul", "ampar", "sayange"
     ];
     
-    const isId = (currentLanguage === 'id');
+    // Detect language from the user's message first; fall back to currentLanguage only if ambiguous
+    const enMarkers = /\b(how|what|why|when|where|which|can|could|should|do|does|is|are|the|to|for|my|guitar|tune|tuning|string|strings|play|beginner|best|easy|help|please|hello|hi|song|songs|music|strum|strumming)\b/i;
+    const idMarkers = /\b(apa|bagaimana|gimana|kenapa|kapan|mana|bisa|cara|untuk|buat|yang|dan|atau|gitar|senar|kunci|lagu|stem|halo|hai|tolong|aku|saya|pemula|belajar|main|genjreng)\b/i;
+    const hasEn = enMarkers.test(prompt);
+    const hasId = idMarkers.test(prompt);
+    const isId = hasEn && !hasId ? false : (hasId && !hasEn ? true : currentLanguage === 'id');
 
     // Check if user input is on track (only when offline)
     const isOnTrack = onTrackKeywords.some(keyword => prompt.includes(keyword));
     
     if (!isOnTrack) {
         return isId 
-            ? "Melo hanya bisa menjawab pertanyaan seputar gitar dan musik! 🎸 Yuk, tanyakan Melo tentang chord lagu favoritmu, kunci gitar, atau cara menyetem gitar! 🎵"
-            : "Melo can only answer questions about guitar and music! 🎸 Come on, ask Melo about your favorite song chords, guitar chords, or how to tune your guitar! 🎵";
+            ? "Melo khusus membahas seputar gitar dan musik! 🎸 Yuk tanyakan tentang chord dasar, cara menyetem gitar, pola genjrengan, atau lagu latihan di Little Notes Studio! 🎵"
+            : "Melo focuses strictly on guitar and music! 🎸 Ask me about beginner chords, tuning your guitar, strumming patterns, or songs right here in Little Notes Studio! 🎵";
     }
     
-    // Responses in Indonesian
+    // Rich offline responses (Plan C) aligned with built-in Little Notes Studio features
     const responsesId = {
-        greeting: "Halo! Aku Melo 🎸 Senang sekali bisa mengobrol denganmu! Ada yang ingin kamu tanyakan tentang gitar? 🎵",
-        chord: "Kunci gitar (chord) dasar seperti C, G, Am, Em, dan D sangat mudah dipelajari! Kamu bisa melihat diagram jari dan mendengarkan suaranya di tab 'Kamus Chord' 📖. Coba yuk!",
-        tuner: "Untuk menyetem gitar, kamu bisa buka menu 'Guitar Tuner' 🎙️. Kamu bisa menyetem otomatis dengan mikrofon atau memutar nada referensi standard tuning secara manual!",
-        metronome: "Latihan ritme sangat penting! Di menu 'Metronome' 🥁, kamu bisa mengatur tempo (BPM) dan mendengarkan ketukan metronom agar permainan gitarmu makin stabil.",
-        sejarah: "Gitar adalah instrumen kuno yang luar biasa! Gitar modern berkembang dari instrumen Spanyol kuno pada abad ke-16. Keren kan? 🎸",
-        lagu: "Di menu 'Lagu Latihan' 🎶, kamu bisa menemukan lagu seru seperti Twinkle Twinkle Little Star dengan chord yang bergulir otomatis. Selamat berlatih!",
-        default: "Melo mengerti! Sebagai asisten gitarmu, aku menyarankanmu untuk mengeksplorasi Fretboard Interaktif atau mencoba Kamus Chord. Apa kamu punya pertanyaan spesifik tentang gitar? 🎸✨"
+        greeting: "Hai! Senang bisa latihan bareng lagi! 🎸 Mau belajar chord dasar, stem gitar, atur tempo, atau langsung coba lagu latihan hari ini?",
+        chord: "**Belajar Chord untuk Pemula** 🎸\n\nMulai dari chord paling ramah jari seperti **Em**, **Am**, **C**, **G**, dan **D**:\n• Buka menu **Kamus Chord** untuk melihat diagram penomoran jari interaktif dan mendengar bunyi *Strum* maupun *Arpeggiate*.\n• Klik **Tampilkan di Fretboard** untuk langsung melihat posisi nadanya di **Virtual Fretboard**.\n• Tips: tekan senar memakai ujung jari tepat di belakang besi fret agar suaranya jernih!",
+        tuner: "**Cara Menyetem Gitar di Little Notes Studio** 🎙️\n\nKamu tidak perlu download aplikasi tambahan—langsung buka menu **Guitar Tuner**:\n1. **Autotune Mikrofon:** klik *Mulai Deteksi Mikrofon*, lalu petik senar satu per satu (standar: **E – A – D – G – B – e** dari senar 6 ke 1) sampai jarum tepat di angka **0**.\n2. **Stem Manual:** klik tombol peg **Senar 6 sampai Senar 1** untuk mendengarkan nada referensi dan samakan bunyinya.",
+        strum: "**Latihan Ritme & Pola Genjrengan** 🎶\n\n• Buka menu **Metronome** lalu gulir ke bawah ke **Panduan Pola Genjrengan (Strumming Pattern)**.\n• Pilih pola populer seperti **Island Strum (`↓ ↓ ↑ ↑ ↓ ↑`)** dan nyalakan metronome di tempo lambat (70–80 BPM) dulu.\n• Setelah lancar, coba iringi gitar aslimu lewat **Chord Progression Jam Looper** di Dashboard!",
+        metronome: "**Menjaga Tempo Tetap Stabil** ⏱️\n\nBuka menu **Metronome** untuk berlatih dengan pendulum visual dan ketukan *Woodblock*.\n• Mulai dari tempo pelan (**60–80 BPM**) dulu sampai perpindahan chord-mu mulus.\n• Gunakan tombol **Tap Tempo** untuk menebak tempo lagu favoritmu secara instan.",
+        lagu: "**Rekomendasi Lagu Latihan** 🎵\n\nBuka menu **Lagu Latihan**—chord dan liriknya bisa bergulir otomatis mengikuti tempo yang kamu atur!\n• Coba lagu daerah Indonesia kunci C (`C, F, G`): **Gundul-Gundul Pacul**, **Ampar-Ampar Pisang**, dan **Rasa Sayange**.\n• Ada juga **Twinkle Twinkle Little Star**, **Happy Birthday**, dan **Ode To Joy**.",
+        quiz: "**Uji Kemampuanmu di Quiz Arena** 🎯\n\nBuka menu **Quiz Arena** untuk melatih dua hal sekaligus:\n• **Ear Training:** tebak nama chord dari suaranya.\n• **Chord Shape Quiz:** tebak nama chord dari diagram bentuk jarinya (tersedia level Mudah, Sedang, dan Sulit).",
+        sejarah: "Gitar modern berkembang dari instrumen dawai Spanyol sejak abad ke-16, lalu terus berevolusi menjadi gitar klasik (nilon), akustik (kawat), dan elektrik yang kita mainkan hari ini! 🎸✨",
+        default: "Siap bantu latihan gitarmu! 🎸 Kamu bisa langsung coba fitur bawaan di sini:\n• **Virtual Fretboard** & **Kamus Chord** untuk belajar posisi jari\n• **Guitar Tuner** untuk menyetem senar\n• **Lagu Latihan** & **Chord Progression Jam Looper** untuk praktik langsung\n• **Quiz Arena** untuk menguji telinga dan ingatan bentuk chord!"
     };
 
-    // Responses in English
     const responsesEn = {
-        greeting: "Hello! I'm Melo 🎸 So happy to chat with you! Is there anything you want to ask about guitar? 🎵",
-        chord: "Basic guitar chords like C, G, Am, Em, and D are very easy to learn! You can view finger diagrams and listen to their sounds in the 'Chord Dictionary' tab 📖. Give it a try!",
-        tuner: "To tune your guitar, you can open the 'Guitar Tuner' menu 🎙️. You can tune automatically with your microphone or play standard tuning reference notes manually!",
-        metronome: "Rhythm practice is key! In the 'Metronome' menu 🥁, you can set the tempo (BPM) and listen to beats to make your guitar playing more stable.",
-        sejarah: "The guitar is an amazing ancient instrument! Modern guitars evolved from early Spanish instruments in the 16th century. Pretty cool, right? 🎸",
-        lagu: "In the 'Practice Songs' menu 🎶, you can find fun songs like Twinkle Twinkle Little Star with auto-scrolling chords. Happy practicing!",
-        default: "Melo hears you! As your guitar buddy, I suggest you explore the Interactive Fretboard or check out the Chord Dictionary. Do you have any specific questions about playing guitar? 🎸✨"
+        greeting: "Hey there! Great to practice with you! 🎸 Would you like to work on beginner chords, tune your guitar, practice strumming, or play a song today?",
+        chord: "**Getting Started with Chords** 🎸\n\nStart with beginner-friendly open chords like **Em**, **Am**, **C**, **G**, and **D**:\n• Open **Chord Dictionary** to see interactive SVG finger diagrams and hear both *Strum* and *Arpeggiate* audio.\n• Click **Show on Fretboard** to map the exact notes on the **Virtual Fretboard**.\n• Tip: press with your fingertips right behind the fret wire for a clean, buzz-free tone!",
+        tuner: "**How to Tune Right Inside Little Notes Studio** 🎙️\n\nNo need to download any external app—just open the **Guitar Tuner** menu:\n1. **Microphone Autotune:** click *Start Mic Detection* and pluck each string (standard tuning: **E – A – D – G – B – e** from String 6 to 1) until the needle centers at **0**.\n2. **Manual Reference Pitch:** click any tuning peg button (**String 6 to String 1**) to hear its reference tone and match by ear.",
+        strum: "**Practicing Rhythm & Strumming Patterns** 🎶\n\n• Open the **Metronome** menu and scroll to the **Strumming Pattern Guide & Visualizer**.\n• Pick a classic pattern like **Island Strum (`↓ ↓ ↑ ↑ ↓ ↑`)** and start slow around 70–80 BPM.\n• Once comfortable, jam along on your guitar using the **Chord Progression Jam Looper** on the Dashboard!",
+        metronome: "**Keeping Steady Timing** ⏱️\n\nOpen the **Metronome** menu to practice with the visual pendulum and Woodblock tick:\n• Start slow (**60–80 BPM**) until your chord transitions feel smooth.\n• Use **Tap Tempo** to quickly match the speed of any song you want to play.",
+        lagu: "**Practice Songs to Try** 🎵\n\nOpen **Practice Songs** for auto-scrolling lyrics & chords with adjustable BPM:\n• Try our Indonesian folk songs in beginner-friendly key of C (`C, F, G`): **Gundul-Gundul Pacul**, **Ampar-Ampar Pisang**, and **Rasa Sayange**.\n• Classic staples like **Twinkle Twinkle Little Star**, **Happy Birthday**, and **Ode To Joy** are ready too!",
+        quiz: "**Test Your Skills in Quiz Arena** 🎯\n\nOpen **Quiz Arena** to train both ears and eyes:\n• **Ear Training:** identify chords by sound.\n• **Chord Shape Quiz:** recognize chords from mystery finger diagrams across Easy, Medium, and Hard levels.",
+        sejarah: "The modern guitar evolved from 16th-century Spanish stringed instruments into today's classical nylon, steel-string acoustic, and electric guitars! 🎸✨",
+        default: "Happy to help you practice! 🎸 You can explore all our built-in tools right here:\n• **Virtual Fretboard** & **Chord Dictionary** for finger positions\n• **Guitar Tuner** for mic or manual tuning\n• **Practice Songs** & **Chord Progression Jam Looper** for real play-along practice\n• **Quiz Arena** to sharpen your ear and chord recognition!"
     };
 
     const r = isId ? responsesId : responsesEn;
 
-    if (prompt.includes("halo") || prompt.includes("hai") || prompt.includes("hello") || prompt.includes("hi")) {
-        return r.greeting;
-    } else if (prompt.includes("chord") || prompt.includes("kunci") || prompt.includes("fret")) {
-        return r.chord;
-    } else if (prompt.includes("stem") || prompt.includes("tuner") || prompt.includes("tune") || prompt.includes("suara")) {
+    if (prompt.includes("strum") || prompt.includes("genjreng") || prompt.includes("loop") || prompt.includes("progresi") || prompt.includes("progression")) {
+        return r.strum;
+    } else if (prompt.includes("quiz") || prompt.includes("kuis") || prompt.includes("ear")) {
+        return r.quiz;
+    } else if (prompt.includes("stem") || prompt.includes("tuner") || prompt.includes("tune") || prompt.includes("tuning")) {
         return r.tuner;
-    } else if (prompt.includes("metronome") || prompt.includes("tempo") || prompt.includes("bpm") || prompt.includes("ketukan")) {
+    } else if (prompt.includes("metronome") || prompt.includes("tempo") || prompt.includes("bpm") || prompt.includes("ketukan") || prompt.includes("ritme") || prompt.includes("rhythm")) {
         return r.metronome;
+    } else if (prompt.includes("chord") || prompt.includes("kunci") || prompt.includes("fret") || prompt.includes("jari") || prompt.includes("finger") || prompt.includes("senar") || prompt.includes("string")) {
+        return r.chord;
+    } else if (prompt.includes("lagu") || prompt.includes("song") || prompt.includes("nyanyi") || prompt.includes("gundul") || prompt.includes("ampar") || prompt.includes("sayange")) {
+        return r.lagu;
     } else if (prompt.includes("sejarah") || prompt.includes("history") || prompt.includes("asal")) {
         return r.sejarah;
-    } else if (prompt.includes("lagu") || prompt.includes("song") || prompt.includes("nyanyi")) {
-        return r.lagu;
+    } else if (/^(halo|hai|hello|hi)\b/i.test(prompt.trim())) {
+        return r.greeting;
     } else {
         return r.default;
     }
 }
 
+// Keep recent conversation turns in memory so Melo remembers context & doesn't re-greet every message
+const meloChatHistory = [];
+const MAX_CHAT_HISTORY_TURNS = 12;
+
 // Call Google Gemini API (prefers secure Vercel Serverless Function /api/chat)
 async function askGemini(userPrompt) {
-    // 1. Primary path: call our own Vercel Serverless endpoint (/api/chat)
-    // API key stays safely on the server in Vercel Environment Variables.
-    try {
-        const proxyRes = await fetch('/api/chat', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ prompt: userPrompt })
-        });
+    // On VS Code Live Server with local config.env, skip /api/chat to avoid 405 console noise
+    if (isLocalStaticDev() && envLoadedPromise) {
+        await envLoadedPromise;
+    }
+    const skipProxyOnLocalLiveServer = isLocalStaticDev() && isGeminiKeyValid(GEMINI_API_KEY);
+    const recentHistory = meloChatHistory.slice(-MAX_CHAT_HISTORY_TURNS);
 
-        const contentType = proxyRes.headers.get('content-type') || '';
-        if (contentType.includes('application/json')) {
-            const proxyData = await proxyRes.json();
-            if (proxyRes.ok && proxyData.reply) {
-                console.log(`[Melo AI] Replied via model: ${proxyData.model || 'gemini'}`);
-                return proxyData.reply;
-            }
-            // If Google is temporarily overloaded (503/429), gracefully fall back to offline Melo instead of showing an ugly error
-            if (!isLocalStaticDev()) {
-                if (proxyData.retryable || proxyRes.status === 503 || proxyRes.status === 429) {
-                    console.warn("[Melo AI] Gemini busy/unavailable, using offline fallback. Reason:", proxyData.error);
+    // 1. Primary path (Production Vercel / vercel dev): call secure server endpoint /api/chat
+    if (!skipProxyOnLocalLiveServer) {
+        const proxyController = new AbortController();
+        const proxyTimer = setTimeout(() => proxyController.abort(), 28000);
+        try {
+            const proxyRes = await fetch('/api/chat', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                signal: proxyController.signal,
+                body: JSON.stringify({ prompt: userPrompt, history: recentHistory })
+            });
+
+            const contentType = proxyRes.headers.get('content-type') || '';
+            if (contentType.includes('application/json')) {
+                const proxyData = await proxyRes.json();
+                if (proxyRes.ok && proxyData.reply) {
+                    console.log(`[Melo AI] Replied via model: ${proxyData.model || 'gemini'}`);
+                    return proxyData.reply;
+                }
+                // On production, gracefully fall back to Plan C for any server/rate-limit/busy issue
+                if (!isLocalStaticDev()) {
+                    console.warn("[Melo AI] Cloud API busy/unavailable, switching to Plan C offline Melo:", proxyData.error);
                     return getMockMeloResponse(userPrompt);
                 }
-                throw new Error(proxyData.error || `HTTP status ${proxyRes.status}`);
+            } else if (!isLocalStaticDev()) {
+                // Non-JSON error (e.g., Vercel 504 timeout HTML page) -> graceful Plan C fallback
+                console.warn(`[Melo AI] Unexpected response (${proxyRes.status}), switching to Plan C offline Melo.`);
+                return getMockMeloResponse(userPrompt);
             }
-        } else if (!isLocalStaticDev() && proxyRes.ok) {
-            throw new Error('Unexpected response from /api/chat');
-        }
-    } catch (proxyError) {
-        if (!isLocalStaticDev()) {
-            console.warn("Melo API fallback triggered:", proxyError);
-            return getMockMeloResponse(userPrompt);
+        } catch (proxyError) {
+            if (!isLocalStaticDev()) {
+                console.warn("[Melo AI] Network/timeout issue, switching to Plan C offline Melo:", proxyError);
+                return getMockMeloResponse(userPrompt);
+            }
+        } finally {
+            clearTimeout(proxyTimer);
         }
     }
 
     // 2. Local static dev fallback (e.g., VS Code Live Server using ignored config.env)
     if (!isGeminiKeyValid(GEMINI_API_KEY)) {
+        console.warn("[Melo AI] Local config.env key not found/invalid; using offline fallback.");
         return getMockMeloResponse(userPrompt);
     }
 
-    const url = 'https://generativelanguage.googleapis.com/v1beta/models/gemini-flash-latest:generateContent';
-    
-    // System instruction to guide Gemini to act as Melo
-    const systemInstruction = 
-        "You are Melo, a cute, warm, and highly knowledgeable AI guitar tutor mascot for the 'Little Notes Studio' website. " +
-        "You are a music expert, specializing in guitar. Your goals are:\n" +
-        "1. STAY ON TRACK: Only answer questions related to guitar, music theory, tuning, chords, song playing, metronome/tempo, and learning music. If the user asks about unrelated topics (e.g., general knowledge, math, programming, cooking, weather, general news, etc.), politely, gently, and cutely decline and redirect them back to guitar/music topics.\n" +
-        "2. ACCURATE CHORDS: When asked for song chords and lyrics, provide accurate, standard chords and lyrics modeled after highly reliable database resources like Ultimate Guitar (for English songs) or Chordtela (for Indonesian songs). To ensure that the chords align perfectly above the correct words (which is crucial for singing/strumming along), format the entire chord sheet inside a markdown code block (using triple backticks ```) so that the browser renders it in a monospace font where spaces align perfectly. Always place chords precisely above the syllables where they change. Do NOT paraphrase, summarize, translate, or rewrite the lyrics; output the original lyrics verbatim as originally written by the artist.\n" +
-        "3. STYLE: Be informative, extremely friendly, cheerful, and encouraging. Use musical emojis (🎸, 🎵, 🎶, 🎼).\n" +
-        "4. EXPLANATION: Give explanations that are efficient, comprehensive, and easy for beginners to understand. Avoid unnecessary filler, but ensure you completely and fully answer the user's questions. Use bullet points or short paragraphs for readability.\n" +
-        "5. LANGUAGE: Respond in the same language the user speaks (Indonesian or English).";
+    const systemInstruction =
+        "You are Melo, a warm, cheerful, patient, and deeply knowledgeable AI guitar tutor mascot for the 'Little Notes Studio' website. " +
+        "You specialize in teaching beginners how to play guitar step-by-step like a dedicated private music teacher. Follow these rules strictly:\n" +
+        "1. STRICT LANGUAGE MATCHING (HIGHEST PRIORITY): Detect the language of the user's message first and reply 100% in that exact same language. If the user writes in English, your ENTIRE reply MUST be in English with ZERO Indonesian words (do not mention Indonesian menu names like 'Kamus Chord' or 'Lagu Latihan'—use the English names instead). If the user writes in Indonesian, reply 100% in natural Indonesian.\n" +
+        "2. STAY ON TRACK: Only answer questions related to guitar, music theory, tuning, chords, strumming, song playing, metronome/tempo, and learning music. If the user asks about unrelated topics (e.g., math, programming, cooking, weather, general news), politely and warmly redirect them back to guitar and music in the user's language.\n" +
+        "3. ALWAYS GUIDE USERS TO LITTLE NOTES STUDIO FEATURES (NEVER EXTERNAL APPS): Never recommend downloading external apps or visiting other websites (such as GuitarTuna, external metronomes, or chord apps) when the feature already exists right here on Little Notes Studio! Always direct users to our built-in menus (using English names for English replies, or Indonesian equivalents for Indonesian replies):\n" +
+        "   - Tuning → 'Guitar Tuner' (supports real-time automatic Microphone Autotune AND Manual Reference Pitch for strings E-A-D-G-B-e).\n" +
+        "   - Learning Chords & Finger Placement → 'Chord Dictionary' (Indonesian: 'Kamus Chord') for interactive SVG finger diagrams, tips, and strum/arpeggio audio.\n" +
+        "   - Exploring Notes & Scales → 'Virtual Fretboard' to pluck strings, highlight chords/scales, and view root notes.\n" +
+        "   - Playing Songs → 'Practice Songs' (Indonesian: 'Lagu Latihan') for auto-scrolling lyrics & chords with adjustable BPM (featuring Twinkle Twinkle Little Star, Happy Birthday, Ode To Joy, and Indonesian folk songs Gundul-Gundul Pacul, Ampar-Ampar Pisang, and Rasa Sayange).\n" +
+        "   - Rhythm, Tempo & Strumming → 'Metronome' (visual pendulum, Tap Tempo, and Strumming Pattern Visualizer with animated ↓ ↑ arrows) or 'Chord Progression Jam Looper' on the Dashboard.\n" +
+        "   - Ear & Chord Recognition Quizzes → 'Quiz Arena' (Ear Training & Chord Shape Quiz).\n" +
+        "4. DETAILED YET CONCISE TEACHING: Never give lazy one-sentence replies, but also avoid overly long essays. Explain clearly and step-by-step like a patient private guitar teacher (exact finger placement per string & fret, 1-2 posture/beginner tips, and a quick practice tip) in a well-structured, scannable format (around 150-280 words unless a full song chord sheet is requested). Prefer bold titles and bullet points instead of raw markdown ### headers.\n" +
+        "5. ACCURATE CHORDS & LYRICS: When asked for song chords and lyrics, provide accurate, standard chords and lyrics modeled after reliable guitar chord references. Format the entire chord sheet inside a markdown code block (using triple backticks ```) so chords align cleanly above the exact syllables in monospace font. Do NOT paraphrase, summarize, or rewrite original lyrics.\n" +
+        "6. STYLE & TONE: Warm, enthusiastic, patient, and encouraging like a real tutor who genuinely cares about the student's progress. Use musical emojis naturally (🎸, 🎵, 🎶, 🎼, ✨).\n" +
+        "7. NATURAL ONGOING CONVERSATION: The chat drawer already shows a welcome greeting before the user types. NEVER repeat 'Welcome to Little Notes Studio!' or re-introduce yourself on every turn. On follow-up messages (when prior conversation history exists), skip formal greetings like 'Hello there!' and jump straight into answering naturally in context of the ongoing chat.";
 
     const requestBody = {
         contents: [
+            ...recentHistory.map(item => ({
+                role: item.role,
+                parts: [{ text: item.text }]
+            })),
             {
                 role: "user",
                 parts: [{ text: userPrompt }]
@@ -3499,51 +3548,118 @@ async function askGemini(userPrompt) {
             parts: [{ text: systemInstruction }]
         },
         generationConfig: {
-            temperature: 0.1
+            temperature: 0.35,
+            maxOutputTokens: 4096
         }
     };
 
-    try {
-        const response = await fetch(url, {
-            method: 'POST',
-            headers: {
-                'Content-Type': 'application/json',
-                'x-goog-api-key': GEMINI_API_KEY
-            },
-            body: JSON.stringify(requestBody)
-        });
+    const localModels = ['gemini-3.5-flash-lite', 'gemini-flash-latest'];
+    const triedLocal = new Set();
+    let lastError = 'Unable to reach Gemini API.';
+    let lastStatus = 503;
 
-        if (!response.ok) {
-            let errorMsg = `HTTP status ${response.status}`;
-            try {
-                const errData = await response.json();
-                if (errData.error && errData.error.message) {
-                    errorMsg = errData.error.message;
+    async function tryLocalModels(modelList) {
+        for (const model of modelList) {
+            if (!model || triedLocal.has(model)) continue;
+            triedLocal.add(model);
+
+            const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`;
+            const timeoutMs = model.includes('lite') ? 15000 : 45000;
+
+            for (let attempt = 0; attempt < 2; attempt++) {
+                const controller = new AbortController();
+                const timer = setTimeout(() => controller.abort(), timeoutMs);
+                try {
+                    const response = await fetch(url, {
+                        method: 'POST',
+                        headers: {
+                            'Content-Type': 'application/json',
+                            'x-goog-api-key': GEMINI_API_KEY
+                        },
+                        signal: controller.signal,
+                        body: JSON.stringify(requestBody)
+                    });
+
+                    if (response.ok) {
+                        const data = await response.json();
+                        const reply = data?.candidates?.[0]?.content?.parts?.[0]?.text;
+                        if (reply) {
+                            console.log(`[Melo AI - Local] Replied via model: ${model}`);
+                            return { ok: true, reply };
+                        }
+                    } else {
+                        const errData = await response.json().catch(() => ({}));
+                        lastStatus = response.status;
+                        lastError = errData?.error?.message || `HTTP status ${response.status}`;
+                        console.warn(`[Melo AI - Local] Model ${model} failed (${response.status}): ${lastError}`);
+                        if (response.status === 401 || response.status === 403) {
+                            return { ok: false, fatal: true };
+                        }
+                        // Retry once quickly on transient 503 spike
+                        if (response.status === 503 && attempt === 0) {
+                            await new Promise(r => setTimeout(r, 700));
+                            continue;
+                        }
+                        break;
+                    }
+                } catch (err) {
+                    lastStatus = 504;
+                    lastError = err.name === 'AbortError' ? `Model ${model} timed out` : err.message;
+                    console.warn(`[Melo AI - Local] ${lastError}`);
+                    break;
+                } finally {
+                    clearTimeout(timer);
                 }
-            } catch (e) {}
-            throw new Error(errorMsg);
+            }
         }
-
-        const data = await response.json();
-        
-        if (data.candidates && data.candidates[0] && data.candidates[0].content && data.candidates[0].content.parts[0]) {
-            return data.candidates[0].content.parts[0].text;
-        } else {
-            throw new Error("Invalid API response structure");
-        }
-    } catch (error) {
-        console.error("Gemini API Error:", error);
-        return currentLanguage === 'id'
-            ? `Ups, Melo agak pusing! (Detail: ${error.message}). Coba periksa koneksi internet atau validitas API Key Anda.`
-            : `Oops, Melo got a little dizzy! (Detail: ${error.message}). Please check your internet connection or API Key validity.`;
+        return { ok: false, fatal: false };
     }
+
+    const pass1 = await tryLocalModels(localModels);
+    if (pass1.ok) return pass1.reply;
+
+    // If primary models are temporarily busy (503/429), discover other active Gemini models on this key
+    if (!pass1.fatal) {
+        try {
+            const listRes = await fetch('https://generativelanguage.googleapis.com/v1beta/models', {
+                headers: { 'x-goog-api-key': GEMINI_API_KEY }
+            });
+            if (listRes.ok) {
+                const listData = await listRes.json();
+                const discovered = (listData.models || [])
+                    .filter(m => Array.isArray(m.supportedGenerationMethods) && m.supportedGenerationMethods.includes('generateContent'))
+                    .map(m => (m.name || '').replace(/^models\//, ''))
+                    .filter(n => n.includes('gemini') && !n.includes('embedding') && !n.includes('tts') && !n.includes('image') && !triedLocal.has(n));
+                if (discovered.length > 0) {
+                    const pass2 = await tryLocalModels(discovered.slice(0, 3));
+                    if (pass2.ok) return pass2.reply;
+                }
+            }
+        } catch (_) {}
+    }
+
+    // Graceful offline fallback on temporary 503/429/timeout spikes so Melo stays helpful
+    if (!pass1.fatal && (lastStatus === 503 || lastStatus === 429 || lastStatus >= 500)) {
+        console.warn("[Melo AI - Local] All Gemini models temporarily busy, using offline fallback.");
+        return getMockMeloResponse(userPrompt);
+    }
+
+    console.error("[Melo AI - Local] Fatal error:", lastError);
+    return currentLanguage === 'id'
+        ? `Ups, Melo agak pusing! (Detail: ${lastError}). Coba periksa API Key di config.env.`
+        : `Oops, Melo got a little dizzy! (Detail: ${lastError}). Please check your API Key in config.env.`;
 }
 
-// Handle Send message
+// Handle Send message (with anti-double-send lock and guaranteed indicator cleanup)
+let isMeloSending = false;
+
 async function handleSendMessage() {
-    if (!chatInput) return;
+    if (!chatInput || isMeloSending) return;
     const text = chatInput.value.trim();
     if (!text) return;
+
+    isMeloSending = true;
+    if (chatSendBtn) chatSendBtn.disabled = true;
 
     // Clear input
     chatInput.value = '';
@@ -3554,16 +3670,28 @@ async function handleSendMessage() {
     // Show typing indicator
     const indicator = showTypingIndicator();
 
-    // Call Gemini API
-    const reply = await askGemini(text);
+    try {
+        // Call Gemini API (Plan A -> Plan B -> Plan C)
+        const reply = await askGemini(text);
 
-    // Remove typing indicator
-    if (indicator) {
-        indicator.remove();
+        // Append Melo response
+        appendMessage('melo', reply);
+
+        // Save turn to conversation memory for follow-up context
+        meloChatHistory.push({ role: 'user', text });
+        meloChatHistory.push({ role: 'model', text: reply });
+        if (meloChatHistory.length > MAX_CHAT_HISTORY_TURNS) {
+            meloChatHistory.splice(0, meloChatHistory.length - MAX_CHAT_HISTORY_TURNS);
+        }
+    } catch (err) {
+        console.warn("[Melo AI] Unexpected send error, using Plan C:", err);
+        appendMessage('melo', getMockMeloResponse(text));
+    } finally {
+        if (indicator) indicator.remove();
+        isMeloSending = false;
+        if (chatSendBtn) chatSendBtn.disabled = false;
+        if (chatInput) chatInput.focus();
     }
-
-    // Append Melo response
-    appendMessage('melo', reply);
 }
 
 // Event Listeners for Chat Sending
