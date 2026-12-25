@@ -1,3 +1,5 @@
+<img width="1600" height="1068" alt="WhatsApp Image 2026-12-23 at 12 01 08" src="https://github.com/user-attachments/assets/8e6b188a-16bc-4123-b9a5-8bc945208e93" />
+
 # 🎸 Little Notes Studio
 
 Welcome to **Little Notes Studio**, an interactive, minimalist, and warm digital guitar studio designed to make learning the guitar clear, engaging, and accessible to everyone. Built with **Vanilla HTML5, CSS3, and ES6+ JavaScript** paired with a lightweight **Vercel Serverless Function** (`/api/chat`), it combines real-time Karplus-Strong audio synthesis, microphone pitch detection, dynamic SVG chord diagrams, Indonesian traditional & classic practice songs, bilingual localization (EN/ID), and a resilient AI guitar tutor (**Melo**).
@@ -153,6 +155,16 @@ Beginners learning the guitar often struggle because their tools are fragmented:
 
 ---
 
-## 🧡 Credits
-- **Design, Code, Logo & Melo Mascot**: Created by **Queensya** (Little Notes Studio).
-- **Photography**: Stock images via **Pixabay**.
+## 🧡 Credits & Asset Sources
+
+- **Design, Code, Logo & Mascot (Melo):** Original work created by **Queensya** (Little Notes Studio).
+- **Stock Images:** Sourced from [Pixabay](https://pixabay.com/) under the [Pixabay Content License](https://pixabay.com/service/license-summary/).
+
+| Asset File | Source | Link |
+| :--- | :--- | :--- |
+| `pixabay_1.jpg` | Pixabay | [Photo Page](https://pixabay.com/photos/guitar-studying-playing-showing-3957586/) |
+| `pixabay_2.jpg` | Pixabay | [Photo Page](https://pixabay.com/photos/guitar-player-music-guitarist-5043613/) |
+| `pixabay_3.jpg` | Pixabay | [Photo Page](https://pixabay.com/photos/guitar-guitarist-man-music-1853661/) |
+| `pixabay_4.jpg` | Pixabay | [Photo Page](https://pixabay.com/photos/guitar-guitarist-music-756326/) |
+| `pixabay_5.jpg` | Pixabay | [Photo Page](https://pixabay.com/photos/guitar-music-acoustic-guitar-1836655/) |
+
