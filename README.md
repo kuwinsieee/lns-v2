@@ -1,4 +1,4 @@
-# 🎸 Little Notes Studio
+<img width="1600" height="1068" alt="WhatsApp Image 2026-12-23 at 12 01 08" src="https://github.com/user-attachments/assets/8e6b188a-16bc-4123-b9a5-8bc945208e93" /># 🎸 Little Notes Studio
 
 Welcome to **Little Notes Studio**, a state-of-the-art interactive digital learning space designed to make learning the guitar easy, engaging, and playful! This web application is built entirely using vanilla frontend technologies, featuring realistic audio synthesis, microphone pitch detection, dynamic SVG rendering, and localized bilingual support.
 
@@ -150,3 +150,16 @@ Then open your browser and navigate to `http://localhost:8000`.
 **Melo** is a friendly musical note mascot that accompanies you throughout your learning journey:
 - **Chatbot Icon**: Displays a cute bouncing Melo (`MELO-BOUNCING.png`) ready to answer your questions.
 - **Quiz Companion**: Thinks along with you (`MELO-THINKING.png`) and claps to celebrate your score (`MELO-CLAPPING.png`) with a speech bubble saying *"I'm proud of you!"* / *"Aku bangga padamu!"*.
+
+## Credits & Asset Sources
+
+- **Logo & Mascot (Melo):** Original work created by Queensya.
+- **Stock Images:** Sourced from [Pixabay](https://pixabay.com/) under the [Pixabay Content License](https://pixabay.com/service/license-summary/).
+
+| Asset File | Source | Link |
+| :--- | :--- | :--- |
+| `pixabay_1.jpg` | Pixabay | [Photo Page](https://pixabay.com/photos/guitar-studying-playing-showing-3957586/) |
+| `pixabay_2.jpg` | Pixabay | [Photo Page](https://pixabay.com/photos/guitar-player-music-guitarist-5043613/) |
+| `pixabay_3.jpg` | Pixabay | [Photo Page](https://pixabay.com/photos/guitar-guitarist-man-music-1853661/) |
+| `pixabay_4.jpg` | Pixabay | [Photo Page](https://pixabay.com/photos/guitar-guitarist-music-756326/) |
+| `pixabay_5.jpg` | Pixabay | [Photo Page](https://pixabay.com/photos/guitar-music-acoustic-guitar-1836655/) |
