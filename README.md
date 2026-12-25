@@ -1,5 +1,3 @@
-<img width="1600" height="1068" alt="WhatsApp Image 2026-12-23 at 12 01 08" src="https://github.com/user-attachments/assets/8e6b188a-16bc-4123-b9a5-8bc945208e93" />
-
 # 🎸 Little Notes Studio
 
 Welcome to **Little Notes Studio**, an interactive, minimalist, and warm digital guitar studio designed to make learning the guitar clear, engaging, and accessible to everyone. Built with **Vanilla HTML5, CSS3, and ES6+ JavaScript** paired with a lightweight **Vercel Serverless Function** (`/api/chat`), it combines real-time Karplus-Strong audio synthesis, microphone pitch detection, dynamic SVG chord diagrams, Indonesian traditional & classic practice songs, bilingual localization (EN/ID), and a resilient AI guitar tutor (**Melo**).
