@@ -1,153 +1,156 @@
 # 🎸 Little Notes Studio (Bahasa Indonesia)
 
-Selamat datang di **Little Notes Studio**, ruang belajar gitar digital interaktif modern yang dirancang untuk membuat proses belajar gitar menjadi mudah, menarik, dan penuh kegembiraan! Aplikasi web ini dibangun sepenuhnya menggunakan teknologi frontend vanilla, menampilkan sintesis audio gitar yang realistis, deteksi nada berbasis mikrofon secara langsung, penggambaran diagram chord berbasis vektor (SVG), serta dukungan lokalisasi dwibahasa penuh.
+Selamat datang di **Little Notes Studio**, ruang belajar gitar digital yang hangat, minimalis, dan interaktif agar siapa saja bisa belajar gitar secara terarah dan menyenangkan. Aplikasi ini dibangun dengan **Vanilla HTML5, CSS3, dan ES6+ JavaScript** dipadukan dengan **Vercel Serverless Function** (`/api/chat`), menghadirkan sintesis suara gitar *Karplus-Strong* real-time, deteksi nada mikrofon, diagram chord SVG dinamis, lagu daerah Indonesia & klasik, dukungan dwibahasa penuh (ID/EN), serta tutor AI gitar (**Melo**).
 
 ---
 
 ## 📖 Latar Belakang & Tujuan Proyek
 
 ### Latar Belakang
-Belajar bermain gitar adalah perjalanan seni yang indah, namun pemula seringkali dihadapkan pada kurva pembelajaran yang cukup terjal. Menggunakan tuner fisik yang terpisah, membaca diagram chord statis yang membosankan di buku, menyelaraskan tempo lagu secara manual, hingga berlatih dengan metronom "bip" yang monoton seringkali membuat latihan awal terasa kering, rumit, dan membosankan.
+Pemula yang baru belajar gitar sering kesulitan karena alat latihannya terpisah-pisah: tuner fisik sendiri, buku diagram chord statis, lirik yang tidak sejajar dengan chord, dan metronom "bip" yang membosankan. **Little Notes Studio** menyatukan semua alat latihan penting ke dalam satu studio berbasis browser yang tenang dan fokus—menghubungkan **mata, jari, ritme, dan pendengaran** tanpa perlu instalasi aplikasi apa pun.
 
-**Little Notes Studio** diciptakan untuk menjawab keresahan tersebut. Dengan menyatukan seluruh alat bantu penting belajar gitar ke dalam satu studio digital yang interaktif dan kaya visual, aplikasi ini mengubah latihan teknis yang kaku menjadi pengalaman bermain yang seru dan menyenangkan. Ini adalah asisten belajar yang menyederhanakan teori musik serta membimbing jari dan telinga Anda secara real-time.
-
-### Tujuan & Sasaran
-- **Aksesibilitas Tanpa Batas**: Menyediakan serangkaian alat bantu gitar berkualitas tinggi secara gratis dan langsung dapat dijalankan di browser apa pun tanpa perlu menginstal aplikasi.
-- **Penguatan Interaktif**: Menggunakan overlay visual dinamis (diagram SVG dan fretboard interaktif) yang dipadukan dengan sintesis suara gitar asli untuk membangun hubungan intuitif antara mata, jari, dan pendengaran.
-- **Metode Belajar yang Menyenangkan**: Memotivasi pengguna untuk terus berlatih melalui fitur kuis interaktif (Ear Training) dan feedback ekspresi menggemaskan dari maskot kami, Melo.
-- **Utilitas yang Akurat**: Menyajikan alat bantu latihan yang presisi—seperti tuner mikrofon yang peka dan metronom visual—untuk mendukung sesi latihan gitar fisik di dunia nyata secara optimal.
+### Tujuan Utama
+- **Aksesibilitas Tanpa Batas**: Gratis, ringan, langsung jalan di browser desktop, tablet, maupun ponsel.
+- **Pembelajaran Multi-Indera**: Memadukan visual interaktif (fretboard & diagram SVG) dengan sintesis suara gitar akustik real-time.
+- **Konten Budaya Lokal & Dwibahasa**: Menyediakan lagu daerah Indonesia ramah pemula berdampingan dengan lagu klasik, serta perpindahan bahasa Indonesia/Inggris instan.
+- **Keamanan & Keandalan Produksi**: Menyembunyikan API Key di sisi server Vercel dan menjaga chatbot AI tetap responsif melalui sistem *failover* Plan A/B/C.
 
 ---
 
-## 🌟 Fitur Utama
+## 🌟 Fitur Utama & Cara Kerja Sistem (Panduan Baca Ulang / Q&A)
 
-### 1. 🎯 Fretboard Virtual Interaktif
-- **Petikan Interaktif**: Klik pada area fretboard untuk membunyikan nada senar gitar yang sesuai secara instan.
-- **Visualisasi Tangga Nada (Scale)**: Sorot pola nada tertentu pada leher gitar untuk mempermudah pemahaman posisi berbagai scale musik.
-- **Overlay Posisi Chord**: Pilih chord standar untuk menampilkan letak penempatan jari yang presisi di atas fret.
-- **Desain Proporsional**: Jarak antar kawat fret dihitung menggunakan rasio logaritmis untuk menyerupai dimensi leher gitar asli.
+> Bagian ini merangkum **fungsi tiap fitur** sekaligus **cara kerja sistem di balik layarnya** supaya mudah dibaca ulang sebelum presentasi atau sesi tanya-jawab dengan juri.
 
-### 2. 📖 Kamus Chord Dinamis
-- **Pustaka Lengkap**: Pelajari ratusan chord gitar mulai dari bentuk dasar (open chords) hingga chord lanjutan (seperti dominant seventh).
-- **Render SVG Dinamis**: Diagram chord digambar secara real-time sebagai grafis vektor (SVG) dengan penunjuk label nomor jari yang jelas.
-- **Pilihan Putar Suara**: Dengarkan chord dimainkan dalam bentuk genjrengan (*strumming*), petikan satu per satu (*arpeggiating*), atau dawai mandiri.
-- **Tips Dwibahasa**: Setiap chord dilengkapi dengan nuansa musik serta tips latihan praktis dalam bahasa Inggris dan Indonesia.
+### 1. Virtual Fretboard (`renderFretboard`, `applyFretboardHighlights`)
+- **Fungsi**: Leher gitar virtual 6 senar × 12 fret untuk memetik nada langsung, melihat pola tangga nada (*scale*), dan menyorot posisi jari chord beserta nada akarnya (*root note*).
+- **Cara kerja sistemnya**:
+  - **Dibangun dinamis lewat JavaScript**: Bukan gambar statis—JS menggambar 6 garis senar (ketebalan meningkat dari senar 1 ke senar 6), 12 kawat fret dengan rumus jarak menyempit (`7 + f * 7.5 - f * f * 0.15`) agar menyerupai gitar asli, serta titik inlay di fret 3, 5, 7, 9, dan 12.
+  - **Grid Tombol Interaktif**: Di setiap pertemuan senar × fret (6 × 13 = 78 posisi termasuk senar terbuka), JS menaruh `<button class="fret-note-button">` transparan dengan atribut `data-string`, `data-fret`, dan `data-note` (dihitung dengan indeks kromatik modulo-12 di `getNoteNameAtFret()`).
+  - **Sintesis Suara Tanpa File MP3**: Saat diklik, frekuensi nada dihitung secara matematis (`openFreq * 2^(fret/12)`) lalu disintesis langsung oleh **algoritma Karplus-Strong** (`getPluckBuffer` via Web Audio API)—mengisi buffer singkat dengan *white noise* lalu menyaringnya lewat loop *low-pass delay* sehingga menghasilkan petikan gitar akustik yang realistis secara instan.
 
+### 2. Kamus Chord Dinamis (`CHORDS_DB`, `drawChordDiagram`)
+- **Fungsi**: Pustaka interaktif berisi **37 chord gitar** dalam 4 kelompok (Mayor, Minor, Dominant/Maj7/m7, dan Suspended Sus2/Sus4) lengkap dengan nomor jari, nuansa suasana, tips dwibahasa, tombol *Strum* / *Arpeggiate*, serta *"Tampilkan di Fretboard"*.
+- **Cara kerja sistemnya**:
+  - Setiap chord di `CHORDS_DB` menyimpan `{ name, mood_id, mood_en, frets: [6..1], fingers: [6..1], tips_id, tips_en }`.
+  - `drawChordDiagram(chord, targetSvg)` menggambar grafis vektor **SVG secara real-time** (`<line>`, `<circle>`, `<text>`), otomatis menggeser label fret awal (`3fr`, `4fr`, dst.) untuk *bar chord* tinggi, memberi tanda senar mati (`X`) dan senar terbuka (`O`), serta menampilkan nomor jari di dalam titik oranye.
+  - Fungsi SVG yang sama dipakai ulang (*reusable*) oleh Kamus Chord dan Chord Shape Quiz.
 
-### 3. 🔁 Chord Progression Jam Looper
-- **Progresi Populer**: Latihan mengiringi progresi chord lagu terkenal (seperti *Pop 4-Chord*, *Stand By Me / Ballad*, *Emotional Pop*, *Campfire Rock*).
-- **Loop Suara Sinkron**: Menghasilkan putaran audio pengiring yang mulus menggunakan sintesis dawai Web Audio Karplus-Strong.
-- **Visual Bar Timeline**: Menyorot kartu chord yang sedang aktif beserta ketukan titik beat secara real-time.
-- **Sinkronisasi Fretboard**: Otomatis memperbarui letak jari di fretboard virtual saat kunci berganti.
+### 3. Guitar Tuner — Mikrofon Autotune & Nada Referensi (`autoCorrelate`, `startMicTuner`)
+- **Fungsi**: Menyetem gitar asli secara real-time lewat mikrofon perangkat (menampilkan nada, Hz, penyimpangan *cents*, dan jarum dial) atau secara manual lewat bunyi referensi standar (`E2–A2–D3–G3–B3–E4`).
+- **Cara kerja sistemnya**:
+  - **Audio Mentah (Raw Audio)**: Memanggil `getUserMedia` dengan mematikan `echoCancellation`, `noiseSuppression`, dan `autoGainControl` agar kompresor suara percakapan browser tidak meredam frekuensi rendah gitar (seperti 82,41 Hz pada senar 6).
+  - **Filter Kebisingan**: Melewatkan sinyal mikrofon melalui Web Audio `BiquadFilterNode` (*low-pass filter* `400 Hz`) untuk membuang desis ruangan dan harmonik tinggi.
+  - **Algoritma Autocorrelation**: Menganalisis gelombang domain waktu dari `AnalyserNode` untuk mencari periode dasar getaran senar, menghitung selisih nada dalam satuan *cents* (`1200 * log2(freq / targetFreq)`), lalu menerapkan perataan (*smoothing*) dan *in-tune lock* agar jarum stabil.
 
-### 4. 🪕 Panduan Pola Genjrengan (Strumming Pattern)
-- **Pelatih Irama**: Panduan visual untuk pola genjrengan penting (*Island Strum, Pop/Folk Basic, Ballad, 3/4 Waltz*).
-- **Animasi Panah Real-Time**: Indikator arah panah (`↓`, `↑`, `—`) memantul dan menyala selaras dengan ketukan metronom.
-- **Tips Kontekstual**: Rekomendasi lagu-lagu populer yang cocok dimainkan dengan masing-masing pola genjrengan.
+### 4. Lagu Latihan & Lirik Chord Bergulir (`SONGS_DB`, `parseSongSheet`)
+- **Fungsi**: Latihan bermain lagu dengan simbol chord melayang yang bisa diklik, slider pengatur tempo (BPM), klik metronome opsional, kartu mini diagram SVG chord di bagian bawah, dan kolom pencarian lagu.
+- **Daftar Lagu**:
+  - **Lagu Daerah Indonesia** (kunci C ramah pemula — `C, F, G`): *Gundul-Gundul Pacul* (Jawa Tengah), *Ampar-Ampar Pisang* (Kalimantan Selatan), dan *Rasa Sayange* (Maluku).
+  - **Lagu Klasik**: *Twinkle Twinkle Little Star*, *Happy Birthday*, dan *Ode To Joy*.
+- **Cara kerja sistemnya**:
+  - **Parser Berbasis Token (`parseSongSheet`)**: Menggunakan regex tokenizer (`/\[[A-G][a-zA-Z0-9#]*\]|\s+|[^\s\[\]]+/g`) untuk memisahkan chord berkurung siku (`[C]`), spasi alami (disimpan sebagai *text node* agar antar kata tidak pernah menempel), dan kata lirik. Setiap kata ber-chord dibungkus `span.song-chunk` (`position: relative; display: inline-block; padding-top: 1.8rem`) dengan tombol chord `span.chord-anchor` yang melayang tepat di atasnya (`position: absolute; top: 0; left: 0`).
+  - **Gulir Otomatis Sinkron Tempo**: Menghitung durasi ketukan (`60 / BPM`) untuk menyorot dan menggulir baris lirik tiap 4 ketukan sambil menjadwalkan bunyi tik metronome bila diaktifkan.
 
-### 3. 🎙️ Penyetem Gitar (Tuner)
-- **Tuner Mikrofon Real-time**: Setem gitar Anda secara akurat menggunakan mikrofon perangkat.
-  - *Sensitivitas Tinggi*: Didukung oleh algoritma domain waktu **Autocorrelation Pitch Detection** yang cepat.
-  - *Sinyal Suara Mentah*: Menonaktifkan filter kompresi suara browser (seperti peredam bising dan gema) agar senar bernada rendah (terutama senar 6 / E2) tidak teredam browser.
-  - *Penyaring Bising*: Dilengkapi Web Audio `BiquadFilterNode` low-pass filter (batas frekuensi 400Hz) untuk menyaring desah angin ruangan agar jarum tuner tidak melompat-lompat liar.
-- **Tuner Referensi Manual**: Klik tombol peg senar untuk mendengar nada acuan gitar. Memutar petikan senar realistis secara berulang setiap 2.2 detik (meniru gitaris yang sedang menyetem secara manual).
+### 5. Visual Metronome & Panduan Pola Genjrengan (`metroScheduler`, `renderStrummingArrows`)
+- **Fungsi**: Metronom visual-audio presisi (40–240 BPM, birama 2/4, 3/4, 4/4, 6/8, suara Woodblock/Beep/Hi-hat, Tap Tempo) yang terhubung langsung dengan **Strumming Pattern Visualizer** (*Island Strum, Pop/Folk, Ballad, 3/4 Waltz, Steady 4 Down*).
+- **Cara kerja sistemnya**:
+  - **Lookahead Web Audio Scheduler**: Alih-alih mengandalkan `setInterval` yang mudah meleset, `metroScheduler()` menjadwalkan bunyi klik ke jam perangkat keras `audioCtx.currentTime` sehingga tempo sangat presisi.
+  - **Sinkronisasi Panah Genjrengan**: Setiap ketukan memicu `updateStrummingAnimation()` untuk menyalakan panah ketukan turun (`1, 2, 3, 4`) dan setengah ketukan naik (`&`) sesuai BPM aktif.
+  - **Tap Tempo**: Menghitung rata-rata selisih waktu antar ketukan tombol untuk menentukan BPM secara otomatis.
 
-### 4. 🎵 Sistem Lagu Latihan
-- **Lirik & Chord Bergulir Otomatis**: Berlatihlah memainkan lagu-lagu populer dengan tampilan chord yang berjalan otomatis mengikuti tempo lagu.
-- **Pengatur Kecepatan (Tempo)**: Perlambat atau percepat jalannya lagu untuk menyesuaikan tingkat kenyamanan latihan Anda.
-- **Metronom Terintegrasi**: Aktifkan suara ketukan tempo pembantu untuk menjaga ritme permainan Anda agar tetap stabil.
-- **Bantuan Visual Chord**: Lihat diagram bentuk chord yang dipakai di lagu tersebut secara instan di panel samping.
+### 6. Chord Progression Jam Looper (`LOOPER_PRESETS`, `tickLooper`)
+- **Fungsi**: Terletak di Dashboard—memutar 5 progresi chord populer 4 birama (*Pop 4-Chord, Pop Ceria, Pop Sendu, Rock Akustik, Lofi Hangat*) dalam gaya *Strum* atau *Arpeggio* dengan pengatur tempo agar pengguna bisa jamming langsung memakai gitar aslinya.
+- **Cara kerja sistemnya**:
+  - Menjalankan siklus 4 kartu birama (4 ketukan/birama), menyorot kartu aktif dan titik ketukan (*beat dots*) secara real-time, memutar sintesis Karplus-Strong pada ketukan ke-1 setiap birama, serta menyinkronkan pilihan chord di Virtual Fretboard.
 
-### 5. ⏱️ Metronom Animasi
-- **Indikator Beat Visual**: Desain metronom grafis dengan ayunan jarum penunjuk ketukan tempo yang responsif.
-- **Pilihan Ketukan**: Mendukung ketukan birama 2/4, 3/4, 4/4, dan 6/8.
-- **Tap Tempo**: Ketuk tombol secara berulang untuk menghitung dan mengatur BPM secara instan.
-- **Efek Suara Aksen**: Menggunakan suara ketukan kayu sintetis untuk membedakan ketukan kuat (aksen) dan ketukan lemah.
+### 7. Quiz Arena — Ear Training & Chord Shape Quiz (`EAR_POOLS`, `initShapeQuiz`)
+- **Fungsi**: Arena kuis dua mode yang melatih **memori pendengaran (Ear Training)** sekaligus **memori visual bentuk jari (Chord Shape Quiz)** dalam 3 tingkat kesulitan (*Mudah, Sedang, Sulit*), 5 soal unik per sesi, dan reaksi animasi maskot **Melo**.
+- **Cara kerja sistemnya**:
+  - Mengacak 5 chord tanpa pengulangan dari pool kesulitan di `EAR_POOLS` (hingga seluruh 37 chord di level Sulit) dan memilih 3 pengecoh acak tiap soal.
+  - *Ear Training* memutar audio chord lewat Karplus-Strong; *Chord Shape Quiz* menggambar diagram SVG misteri tanpa nama lewat `drawChordDiagram(chord, shapeQuizSvg)`.
 
-### 6. 👂 Kuis Ear Training (Uji Pendengaran)
-- **Tebak Suara Chord**: Uji kepekaan pendengaran Anda dengan mendengarkan suara chord gitar yang dimainkan dan menebak namanya dengan benar.
-- **Tingkat Kesulitan**:
-  - *Mudah*: Menggunakan pool 5 chord dasar (C, G, E, Am, Em).
-  - *Sedang*: Menggunakan pool 8 chord intermediate (ditambah D, F, Dm).
-  - *Sulit*: Menggunakan seluruh 11 kunci database gitar.
-- **Pengacakan Pintar**: Sistem otomatis mengacak 5 soal chord yang unik (tanpa ada chord yang terulang) di setiap permainan baru.
-- **Mascot Speech Bubble**: Didukung oleh maskot **Melo** yang memberikan animasi ekspresi ceria (Clapping saat benar, Thinking saat berpikir/salah) dengan balon dialog penyemangat.
+### 8. Chatbot AI Melo — Proxy Serverless Aman & Sistem Plan A/B/C (`api/chat.js`, `askGemini`)
+- **Fungsi**: Asisten tutor gitar AI yang bisa dibuka lewat tombol *"Talk to Melo"* di header—mendukung memori percakapan multi-giliran, pencocokan bahasa ketat (ID/EN), format Markdown rapi, dan selalu mengarahkan ke fitur bawaan website.
+- **Cara kerja sistemnya**:
+  - **API Key 100% Tersembunyi di Server**: Saat live di Vercel, browser hanya mengirim `{ prompt, history }` ke endpoint **`POST /api/chat`** ([api/chat.js](api/chat.js)). Server Vercel membaca `process.env.GEMINI_API_KEY` dari *Environment Variables* lalu menghubungi Google Gemini—API key tidak pernah terlihat di browser maupun di GitHub.
+  - **Arsitektur Failover 3 Lapis (Plan A → Plan B → Plan C)**:
+    - **Plan A (Utama Cepat)**: Memanggil `gemini-3.5-flash-lite` (timeout 9 detik + 1× auto-retry 500ms jika `503 high demand`).
+    - **Plan B1 & B2 (Cadangan Cloud)**: Otomatis berpindah ke `gemini-flash-latest` (timeout 12 detik), lalu jika masih sibuk menjalankan *auto-discovery* (`GET /v1beta/models`) untuk mencari model Gemini aktif lain dalam batas total waktu 26 detik (aman di bawah `maxDuration: 30` di [vercel.json](vercel.json)).
+    - **Plan C (Offline Fallback Halus)**: Jika seluruh server cloud sedang down atau internet putus, frontend otomatis beralih ke mesin respon lokal bilingual (`getMockMeloResponse`) sehingga Melo tidak pernah error atau macet loading (dilengkapi kunci anti-dobel `isMeloSending` + `try/finally`).
+  - **Memori Percakapan & Markdown Aman XSS**: Menyimpan hingga 12 giliran terakhir di `meloChatHistory` agar Melo ingat konteks obrolan dan tidak mengulang sapaan pembuka, serta merender heading, garis pemisah, bullet, dan blok chord monospace dengan aman di `parseMarkdown()`.
 
-### 7. 🤖 Chatbot AI Melo
-- **Asisten Terintegrasi**: Hubungi asisten belajar gitarmu melalui ikon chat Melo di pojok kanan atas.
-- **Ditenagai Gemini API**: Tanyakan teori musik, tips gitar, atau pertanyaan lainnya dan dapatkan respons ramah secara instan.
-
-### 8. 🖼️ Banner Slideshow Motivasi
-- **Tata Letak Terpisah (Split Layout)**: Banner estetik di bagian bawah dashboard utama.
-- **Pergantian Foto Halus**: Menampilkan 4 foto bertema gitar di sisi kanan secara bergantian dengan efek pudar (*cross-fade*) selama 4 detik.
-- **Gradasi Warna Artistik**: Menggunakan linear gradient di sisi kiri agar teks kutipan putih kontras dan mudah dibaca di atas foto.
-- **Kutipan Inspiratif**: Teks kutipan motivasi musik berbahasa ganda yang berubah secara otomatis dan disinkronkan dengan bahasa terpilih.
+### 9. Mesin Terjemahan Dwibahasa & Banner Kutipan (`TRANSLATIONS`, `applyLanguage`, `initQuotesSlideshow`)
+- **Cara kerjanya**: Mengubah seluruh elemen `[data-i18n]`, placeholder, opsi dropdown, dan kutipan antara Indonesia (`IN`) dan Inggris (`EN`) secara instan tanpa reload halaman, dengan preferensi tersimpan di `localStorage`. Banner bawah memutar 4 foto gitar Pixabay dengan transisi pudar setiap 4 detik dan gradasi gelap di sisi kiri.
 
 ---
 
-## 🛠️ Stack Teknologi & Implementasi
+## 📝 Ringkasan Perubahan Terbaru (21 – 25 Desember 2026)
 
-- **Tampilan & Layout**: Struktur HTML5 semantik dan responsif.
-- **Sistem Desain (CSS)**: Vanilla CSS3 dengan custom properties (variabel), tata letak Grid/Flexbox, panel glassmorphism, animasi keyframe, dan scrollbar kustom.
-- **Logika Program**: ES6+ JavaScript.
-- **Web Audio API**:
-  - *Sintesis Dawai Karplus-Strong*: Mensintesis suara dawai gitar akustik secara dinamis dengan mengisi buffer audio menggunakan noise putih lalu menyaringnya menggunakan filter delay low-pass rata-rata. Dipakai di fretboard, kuis, manual tuner, dan dictionary.
-  - *Oscillator Ref*: Penghasil ketukan metronom.
-- **i18n Translation Engine**: Mengubah seluruh bahasa teks (Menu, Judul, Keterangan, Placeholder, hingga Tombol) dari Inggris (EN) ke Indonesia (ID) secara instan tanpa perlu reload halaman.
+### 1. Redesain UI Minimalis, Hangat & Dewasa (21 – 23 Des)
+- Mengganti tampilan lama yang terlalu kartun (border tebal `3px`, shadow komik, font `Fredoka`) menjadi tampilan studio musik editorial yang hangat dan mudah dibaca—**dengan palet warna asli yang tetap sama** (terracotta, warm orange, peach, gold, sage, warm brown, cream, charcoal). *(Versi UI lama tetap disimpan aman di `backup_before_ui_redesign/`.)*
+- Mengganti tipografi ke **`Fraunces`** + **`DM Sans`**, menambahkan lapisan *warm refinement* (latar krem hangat `#FFFAF3` dan kontras teks/label lebih tajam), ikon SVG garis tipis seragam, aksen terracotta (header/footer top bar, motif 6 garis senar gitar), dan animasi goyang halus tiap 2 detik pada tombol *Talk to Melo*.
+- Mengganti foto hero utama ke `pixabay_5.jpg` dengan tinggi adaptif viewport (`clamp(350px, calc(100vh - 140px), 460px)`) dan gradasi *multi-stop* yang rata, menyamakan 4 foto banner quotes (`pixabay_1`–`pixabay_4.jpg`) dengan `background-size: cover`, serta memperbarui kredit footer (*"Stock images via Pixabay"* & *"Logo & Melo mascot by Queensya"*).
+
+### 2. Konten Lokal & Lokalisasi (21 – 23 Des)
+- Mengganti 3 lagu barat di Practice Songs dengan 3 lagu daerah Indonesia akurat (kunci C — `C, F, G`): **Gundul-Gundul Pacul**, **Ampar-Ampar Pisang**, dan **Rasa Sayange**.
+- Melengkapi terjemahan dwibahasa (ID/EN) untuk seluruh opsi dropdown **Chord Progression Jam Looper** dan menghapus opsi placeholder yang tidak diperlukan.
+
+### 3. Keamanan API Key, Kecepatan & Keandalan Melo AI (23 – 25 Des)
+- Memindahkan pemanggilan Gemini API ke **Vercel Serverless Function** ([api/chat.js](api/chat.js)) + menambahkan [vercel.json](vercel.json) (`maxDuration: 30s`), merapikan `.gitignore`, membersihkan key lama yang sempat hardcoded, serta mempertahankan dukungan testing lokal lewat `config.env` di Live Server.
+- Mengganti model ke **`gemini-3.5-flash-lite`** (cepat 1–3 detik) dengan failover ke **`gemini-flash-latest`**, *live auto-discovery*, dan `maxOutputTokens: 4096` (memperbaiki jawaban yang sempat terpotong di tengah kalimat).
+- Memperkuat prompt Melo dengan **Rule #1 Pencocokan Bahasa Ketat** (pertanyaan Inggris wajib dibalas 100% Inggris), **Feature-Aware Routing** (selalu mengarahkan ke fitur bawaan website, bukan download aplikasi luar), dan **Rule #7 Percakapan Natural**.
+- Menambahkan **Multi-Turn Conversation Memory** (`meloChatHistory`, 12 giliran terakhir) agar Melo nyambung saat ditanya lanjutan dan tidak mengulang sapaan *"Welcome to Little Notes Studio!"*.
+- Meng-upgrade `parseMarkdown()` agar simbol `###`, `---`, dan bullet `* / -` tampil rapi tanpa simbol mentah.
+- Memasang pengaman anti-mandek (`isMeloSending` lock, timeout frontend 28 detik, `try/finally` pembersihan indikator mengetik, dan Plan C offline yang diperkaya).
 
 ---
 
 ## 📁 Struktur Berkas
 
 ```text
-├── index.html            # Layout utama SPA, view, dan modal
-├── style.css             # Unified stylesheet (token desain, animasi, responsif)
-├── app.js                # Logika utama (Audio engine, kuis, tuner, translate)
+├── index.html                 # Layout utama SPA, section, drawer, dan footer
+├── style.css                  # Sistem desain hangat minimalis, animasi & responsif
+├── app.js                     # Logika frontend (Audio engine, tuner, kuis, i18n, klien Melo)
+├── api/
+│   └── chat.js                # Vercel Serverless Function (proxy aman Gemini + failover Plan A/B)
+├── vercel.json                # Konfigurasi timeout serverless (maxDuration: 30s)
+├── .gitignore                 # Melindungi .env, .env.local, config.env, dan .vercel dari Git
+├── config.env.example         # Contoh konfigurasi API key untuk testing lokal
 ├── assets/
-│   ├── pictures/         # Foto slideshow (background_1.jpg sampai background_4.jpg)
-│   ├── mascot/           # Maskot Melo (MELO-BOUNCING, MELO-THINKING, MELO-CLAPPING)
-│   └── audio/            # Aset audio statis (jika ada)
-├── .env                  # Variabel konfigurasi
-├── README.md             # Dokumentasi bahasa Inggris
-└── README_ID.md          # Dokumentasi bahasa Indonesia (berkas ini)
+│   ├── pictures/              # Foto hero & slideshow (stock images via Pixabay)
+│   ├── mascot/                # Logo & maskot Melo karya Queensya
+│   └── audio/                 # Aset audio statis (jika ada)
+├── backup_original/           # Cadangan versi paling awal sebelum 3 fitur baru
+├── backup_before_ui_redesign/ # Cadangan UI lama tepat sebelum redesain minimalis
+├── README.md                  # Dokumentasi bahasa Inggris
+└── README_ID.md               # Dokumentasi bahasa Indonesia (berkas ini)
 ```
 
 ---
 
-## 🚀 Cara Menjalankan Secara Lokal
+## 🚀 Cara Menjalankan & Deploy ke Vercel
 
-Karena proyek ini murni dibangun sebagai aplikasi frontend statis, Anda tidak memerlukan langkah kompilasi khusus.
+### Menjalankan Secara Lokal
+- **Opsi 1 — Simulasi Vercel Penuh (Direkomendasikan, langsung mengetes `/api/chat`):**
+  ```bash
+  npm i -g vercel
+  vercel login
+  vercel link
+  vercel env pull .env.local
+  vercel dev
+  ```
+  Lalu buka `http://localhost:3000`.
+- **Opsi 2 — VS Code Live Server (Cepat untuk edit UI):**
+  Buat file lokal `config.env` (di-ignore Git) berisi `GEMINI_API_KEY=key_kamu`, lalu klik **Go Live** di VS Code.
 
-### Metode 1: Jalankan Langsung
-Klik dua kali berkas `index.html` atau seret (*drag and drop*) berkas tersebut ke peramban (browser) web Anda.
-
-### Metode 2: Server Statis Lokal (Sangat Direkomendasikan)
-Agar izin akses mikrofon peramban (`getUserMedia`) berjalan dengan aman tanpa terhambat kebijakan keamanan lokal browser, jalankan server HTTP lokal:
-
-**Menggunakan Python:**
-```bash
-python -m http.server 8000
-```
-Lalu buka browser Anda dan buka `http://localhost:8000`.
-
-**Menggunakan Node.js (http-server):**
-```bash
-npx http-server -p 8000
-```
-Lalu buka browser Anda dan buka `http://localhost:8000`.
-
----
-
-## 🐛 Masalah & Batasan yang Diketahui (Known Issues)
-
-- **Akurasi Penempatan Chord & Lirik di Chatbot AI**:
-  - *Masalah*: Ketika meminta chord dan lirik lagu tertentu dari **Chatbot AI Melo**, simbol chord dalam kurung siku (seperti `[C]`, `[G]`) terkadang bergeser sedikit dari suku kata lirik yang tepat, atau terdapat sedikit variasi spasi/penulisan lirik.
-  - *Penyebab*: Hal ini disebabkan oleh batasan alami pembuatan teks pada API LLM (Gemini API) yang menghasilkan karakter secara sekuensial dan terkadang kesulitan memformat spasi presisi untuk penyelarasan vertikal antara chord dan suku kata lirik.
-  - *Solusi Sementara*: Pengguna dapat melakukan kroscek dengan database chord statis atau menggunakan lagu-lagu terstruktur di dalam menu **Practice Songs** untuk panduan bermain yang 100% akurat.
+### Deploy ke Vercel
+1. Push repository ke GitHub (`config.env` dan `.env` otomatis diabaikan).
+2. Import repo di **[vercel.com](https://vercel.com)** dengan **Framework Preset: Other**.
+3. Masuk ke **Settings → Environment Variables**, tambahkan `GEMINI_API_KEY` berisi API key Google AI Studio kamu.
+4. Klik **Deploy**—setiap `git push` berikutnya otomatis men-deploy versi terbaru.
 
 ---
 
-## 🧡 Kenalkan Melo, Maskotmu!
-**Melo** adalah maskot not balok lucu yang mendampingimu selama belajar:
-- **Ikon Chatbot**: Tampil sebagai Melo yang memantul ceria (`MELO-BOUNCING.png`) siap menjawab pertanyaanmu.
-- **Teman Kuis**: Berpikir bersamamu (`MELO-THINKING.png`) dan bertepuk tangan merayakan skormu (`MELO-CLAPPING.png`) dengan balon ucapan *"Aku bangga padamu!"*.
+## 🧡 Kredit
+- **Desain, Kode, Logo & Maskot Melo**: Karya **Queensya** (Little Notes Studio).
+- **Fotografi**: Stock images via **Pixabay**.
