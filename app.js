@@ -3528,7 +3528,7 @@ async function askGemini(userPrompt) {
         "   - Playing Songs → 'Practice Songs' (Indonesian: 'Lagu Latihan') for auto-scrolling lyrics & chords with adjustable BPM (featuring Twinkle Twinkle Little Star, Happy Birthday, Ode To Joy, and Indonesian folk songs Gundul-Gundul Pacul, Ampar-Ampar Pisang, and Rasa Sayange).\n" +
         "   - Rhythm, Tempo & Strumming → 'Metronome' (visual pendulum, Tap Tempo, and Strumming Pattern Visualizer with animated ↓ ↑ arrows) or 'Chord Progression Jam Looper' on the Dashboard.\n" +
         "   - Ear & Chord Recognition Quizzes → 'Quiz Arena' (Ear Training & Chord Shape Quiz).\n" +
-        "4. DETAILED YET CONCISE TEACHING: Never give lazy one-sentence replies, but also avoid overly long essays. Explain clearly and step-by-step like a patient private guitar teacher (exact finger placement per string & fret, 1-2 posture/beginner tips, and a quick practice tip) in a well-structured, scannable format (around 150-280 words unless a full song chord sheet is requested). Prefer bold titles and bullet points instead of raw markdown ### headers.\n" +
+        "4. DETAILED YET CONCISE TEACHING: Never give lazy one-sentence replies, but also avoid overly long essays. Explain clearly and step-by-step like a patient private guitar teacher (exact finger placement per string & fret, 1-2 posture/beginner tips, and a quick practice tip) in a well-structured, scannable format (around 150-280 words unless a full song chord sheet is requested). Prefer bold titles and bullet points instead of raw markdown ### headers. Always finish every sentence completely.\n" +
         "5. ACCURATE CHORDS & LYRICS: When asked for song chords and lyrics, provide accurate, standard chords and lyrics modeled after reliable guitar chord references. Format the entire chord sheet inside a markdown code block (using triple backticks ```) so chords align cleanly above the exact syllables in monospace font. Do NOT paraphrase, summarize, or rewrite original lyrics.\n" +
         "6. STYLE & TONE: Warm, enthusiastic, patient, and encouraging like a real tutor who genuinely cares about the student's progress. Use musical emojis naturally (🎸, 🎵, 🎶, 🎼, ✨).\n" +
         "7. NATURAL ONGOING CONVERSATION: The chat drawer already shows a welcome greeting before the user types. NEVER repeat 'Welcome to Little Notes Studio!' or re-introduce yourself on every turn. On follow-up messages (when prior conversation history exists), skip formal greetings like 'Hello there!' and jump straight into answering naturally in context of the ongoing chat.";
@@ -3549,7 +3549,7 @@ async function askGemini(userPrompt) {
         },
         generationConfig: {
             temperature: 0.35,
-            maxOutputTokens: 4096
+            maxOutputTokens: 8192
         }
     };
 
@@ -3557,6 +3557,38 @@ async function askGemini(userPrompt) {
     const triedLocal = new Set();
     let lastError = 'Unable to reach Gemini API.';
     let lastStatus = 503;
+
+    function extractLocalGeminiReply(data) {
+        const candidate = data?.candidates?.[0];
+        const parts = Array.isArray(candidate?.content?.parts) ? candidate.content.parts : [];
+        const text = parts
+            .filter(p => typeof p?.text === 'string' && !p.thought)
+            .map(p => p.text)
+            .join('')
+            .trim();
+        const finishReason = candidate?.finishReason || 'STOP';
+        return { text, finishReason };
+    }
+
+    function isLocalReplyTruncated(text, finishReason) {
+        if (!text) return true;
+        if (finishReason === 'MAX_TOKENS') return true;
+        if (finishReason && finishReason !== 'STOP' && finishReason !== 'FINISH_REASON_UNSPECIFIED') {
+            return true;
+        }
+        const trimmed = text.trim();
+        if (!trimmed.includes('\n') && trimmed.length < 120 && /[a-z0-9,;\-\u00E0-\u024F]$/.test(trimmed)) {
+            return true;
+        }
+        const lines = trimmed.split('\n').map(l => l.trim()).filter(Boolean);
+        const lastLine = lines[lines.length - 1] || '';
+        const isCodeBlockEnd = lastLine.endsWith('```');
+        const endsWithDanglingWord = /\b(yang|di|ke|dari|dalam|dan|atau|untuk|dengan|adalah|yaitu|seperti|karena|pada|tentang|bisa|akan|the|and|or|of|to|in|for|with|is|are|that|which)$/i.test(lastLine);
+        if (!isCodeBlockEnd && (endsWithDanglingWord || (lastLine.length > 60 && /[a-z,;\-\u00E0-\u024F]$/.test(lastLine)))) {
+            return true;
+        }
+        return false;
+    }
 
     async function tryLocalModels(modelList) {
         for (const model of modelList) {
@@ -3582,11 +3614,19 @@ async function askGemini(userPrompt) {
 
                     if (response.ok) {
                         const data = await response.json();
-                        const reply = data?.candidates?.[0]?.content?.parts?.[0]?.text;
-                        if (reply) {
-                            console.log(`[Melo AI - Local] Replied via model: ${model}`);
+                        const { text: reply, finishReason } = extractLocalGeminiReply(data);
+                        if (reply && !isLocalReplyTruncated(reply, finishReason)) {
+                            console.log(`[Melo AI - Local] Replied via model: ${model} (${finishReason})`);
                             return { ok: true, reply };
                         }
+                        lastStatus = 502;
+                        lastError = `Model ${model} returned incomplete reply (${finishReason})`;
+                        console.warn(`[Melo AI - Local] ${lastError}; retrying/failing over...`);
+                        if (attempt === 0) {
+                            await new Promise(r => setTimeout(r, 300));
+                            continue;
+                        }
+                        break;
                     } else {
                         const errData = await response.json().catch(() => ({}));
                         lastStatus = response.status;

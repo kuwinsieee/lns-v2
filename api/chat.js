@@ -16,7 +16,7 @@ const MELO_SYSTEM_INSTRUCTION =
     "   - Playing Songs → 'Practice Songs' (Indonesian: 'Lagu Latihan') for auto-scrolling lyrics & chords with adjustable BPM (featuring Twinkle Twinkle Little Star, Happy Birthday, Ode To Joy, and Indonesian folk songs Gundul-Gundul Pacul, Ampar-Ampar Pisang, and Rasa Sayange).\n" +
     "   - Rhythm, Tempo & Strumming → 'Metronome' (visual pendulum, Tap Tempo, and Strumming Pattern Visualizer with animated ↓ ↑ arrows) or 'Chord Progression Jam Looper' on the Dashboard.\n" +
     "   - Ear & Chord Recognition Quizzes → 'Quiz Arena' (Ear Training & Chord Shape Quiz).\n" +
-    "4. DETAILED YET CONCISE TEACHING: Never give lazy one-sentence replies, but also avoid overly long essays. Explain clearly and step-by-step like a patient private guitar teacher (exact finger placement per string & fret, 1-2 posture/beginner tips, and a quick practice tip) in a well-structured, scannable format (around 150-280 words unless a full song chord sheet is requested). Prefer bold titles and bullet points instead of raw markdown ### headers.\n" +
+    "4. DETAILED YET CONCISE TEACHING: Never give lazy one-sentence replies, but also avoid overly long essays. Explain clearly and step-by-step like a patient private guitar teacher (exact finger placement per string & fret, 1-2 posture/beginner tips, and a quick practice tip) in a well-structured, scannable format (around 150-280 words unless a full song chord sheet is requested). Prefer bold titles and bullet points instead of raw markdown ### headers. Always finish every sentence completely.\n" +
     "5. ACCURATE CHORDS & LYRICS: When asked for song chords and lyrics, provide accurate, standard chords and lyrics modeled after reliable guitar chord references. Format the entire chord sheet inside a markdown code block (using triple backticks ```) so chords align cleanly above the exact syllables in monospace font. Do NOT paraphrase, summarize, or rewrite original lyrics.\n" +
     "6. STYLE & TONE: Warm, enthusiastic, patient, and encouraging like a real tutor who genuinely cares about the student's progress. Use musical emojis naturally (🎸, 🎵, 🎶, 🎼, ✨).\n" +
     "7. NATURAL ONGOING CONVERSATION: The chat drawer already shows a welcome greeting before the user types. NEVER repeat 'Welcome to Little Notes Studio!' or re-introduce yourself on every turn. On follow-up messages (when prior conversation history exists), skip formal greetings like 'Hello there!' and jump straight into answering naturally in context of the ongoing chat.";
@@ -53,9 +53,43 @@ async function discoverAvailableModels(apiKey) {
     }
 }
 
+function extractGeminiReply(data) {
+    const candidate = data?.candidates?.[0];
+    const parts = Array.isArray(candidate?.content?.parts) ? candidate.content.parts : [];
+    const text = parts
+        .filter(p => typeof p?.text === 'string' && !p.thought)
+        .map(p => p.text)
+        .join('')
+        .trim();
+    const finishReason = candidate?.finishReason || 'STOP';
+    return { text, finishReason };
+}
+
+function isTruncatedReply(text, finishReason) {
+    if (!text) return true;
+    if (finishReason === 'MAX_TOKENS') return true;
+    if (finishReason && finishReason !== 'STOP' && finishReason !== 'FINISH_REASON_UNSPECIFIED') {
+        return true;
+    }
+    const trimmed = text.trim();
+    // Catch single-line mid-sentence stubs (e.g., "Betul sekali! Kamu tajam banget daya")
+    if (!trimmed.includes('\n') && trimmed.length < 120 && /[a-z0-9,;\-\u00E0-\u024F]$/.test(trimmed)) {
+        return true;
+    }
+    // Catch multi-line prose/paragraphs that end mid-sentence without punctuation or emoji
+    const lines = trimmed.split('\n').map(l => l.trim()).filter(Boolean);
+    const lastLine = lines[lines.length - 1] || '';
+    const isCodeBlockEnd = lastLine.endsWith('```');
+    const endsWithDanglingWord = /\b(yang|di|ke|dari|dalam|dan|atau|untuk|dengan|adalah|yaitu|seperti|karena|pada|tentang|bisa|akan|the|and|or|of|to|in|for|with|is|are|that|which)$/i.test(lastLine);
+    if (!isCodeBlockEnd && (endsWithDanglingWord || (lastLine.length > 60 && /[a-z,;\-\u00E0-\u024F]$/.test(lastLine)))) {
+        return true;
+    }
+    return false;
+}
+
 async function callGeminiModel(model, apiKey, contents, customTimeoutMs) {
     const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`;
-    const timeoutMs = customTimeoutMs || (model.includes('lite') ? 9000 : 12000);
+    const timeoutMs = customTimeoutMs || (model.includes('lite') ? 11000 : 15000);
 
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), timeoutMs);
@@ -75,7 +109,7 @@ async function callGeminiModel(model, apiKey, contents, customTimeoutMs) {
                 },
                 generationConfig: {
                     temperature: 0.35,
-                    maxOutputTokens: 4096
+                    maxOutputTokens: 8192
                 }
             })
         });
@@ -86,12 +120,22 @@ async function callGeminiModel(model, apiKey, contents, customTimeoutMs) {
             return { ok: false, status: geminiRes.status, error: message };
         }
 
-        const reply = data?.candidates?.[0]?.content?.parts?.[0]?.text;
+        const { text: reply, finishReason } = extractGeminiReply(data);
         if (!reply) {
             return { ok: false, status: 502, error: 'Invalid response from Gemini API.' };
         }
 
-        return { ok: true, reply, model };
+        if (isTruncatedReply(reply, finishReason)) {
+            return {
+                ok: false,
+                truncated: true,
+                status: 502,
+                error: `Model ${model} returned an incomplete reply (${finishReason}).`,
+                partialReply: reply
+            };
+        }
+
+        return { ok: true, reply, model, finishReason };
     } catch (err) {
         if (err.name === 'AbortError') {
             return { ok: false, status: 504, error: `Model ${model} timed out.` };
@@ -156,22 +200,22 @@ module.exports = async function handler(req, res) {
             if (!model || tried.has(model)) continue;
             tried.add(model);
 
-            const perCallTimeout = Math.min(model.includes('lite') ? 9000 : 12000, remainingMs - 500);
+            const perCallTimeout = Math.min(model.includes('lite') ? 11000 : 15000, remainingMs - 500);
 
             try {
                 let result = await callGeminiModel(model, apiKey, contents, perCallTimeout);
 
-                // Brief single retry if primary model hits a transient 503 spike and budget allows
-                if (!result.ok && result.status === 503 && i === 0) {
+                // Brief single retry if primary model hits a transient 503 spike OR truncated output and budget allows
+                if (!result.ok && (result.status === 503 || result.truncated) && i === 0) {
                     const retryRemaining = TOTAL_BUDGET_MS - (Date.now() - requestStartedAt);
                     if (retryRemaining > 5000) {
-                        await sleep(500);
-                        result = await callGeminiModel(model, apiKey, contents, Math.min(8000, retryRemaining - 500));
+                        await sleep(result.truncated ? 250 : 500);
+                        result = await callGeminiModel(model, apiKey, contents, Math.min(10000, retryRemaining - 500));
                     }
                 }
 
                 if (result.ok) {
-                    return { ok: true, reply: result.reply, model: result.model };
+                    return { ok: true, reply: result.reply, model: result.model, finishReason: result.finishReason };
                 }
 
                 lastStatus = result.status;
